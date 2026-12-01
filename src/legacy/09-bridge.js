@@ -55,14 +55,14 @@ function renderMsg() {
 }
 
 function menuHtml(side) {
-  return BRIDGE_CHAINS.map((c) => `<div data-side="${side}" data-chain="${c.key}" style="${menuItemStyle}" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background=''">${netIcon(c.key, 26, c.name)}<div style="flex:1">${esc(c.name)}</div>${c.isArc ? '<span class="badge badge-yellow" style="font-size:9px">Arc</span>' : ''}</div>`).join('');
+  return BRIDGE_CHAINS.map((c) => `<div data-side="${side}" data-chain="${c.key}" style="${menuItemStyle}" onmouseover="this.style.background='var(--surface)'" onmouseout="this.style.background=''">${netIcon(c.key, 24, c.name)}<div style="flex:1">${esc(c.name)}</div>${c.isArc ? '<span class="badge badge-yellow" style="font-size:10px">Arc</span>' : ''}</div>`).join('');
 }
 
 function tokMenuHtml() {
   return BRIDGE_TOKENS.map((t) => {
     const sup = tokenRouteSupport(t, br.from, br.to);
     const style = sup.ok ? menuItemStyle : menuItemStyle + ';opacity:.5;cursor:not-allowed';
-    return `<div data-tok="${t}" style="${style}" ${sup.ok ? `onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background=''"` : ''}>${tokIcon(t, 26)}<div style="flex:1"><div>${t}</div>${sup.ok ? '' : `<div style="font-size:11px;font-weight:500;color:var(--text2);line-height:1.4">${esc(sup.reason)}</div>`}</div></div>`;
+    return `<div data-tok="${t}" style="${style}" ${sup.ok ? `onmouseover="this.style.background='var(--surface)'" onmouseout="this.style.background=''"` : ''}>${tokIcon(t, 24)}<div style="flex:1"><div>${t}</div>${sup.ok ? '' : `<div style="font-size:11px;font-weight:500;color:var(--text2);line-height:1.4">${esc(sup.reason)}</div>`}</div></div>`;
   }).join('');
 }
 
@@ -84,69 +84,75 @@ function build() {
   if (!root) return false;
   if (br.built) return true; // the page is built once; building again would attach every click handler twice
   root.innerHTML = `
-  <div style="max-width:520px;margin:0 auto;width:100%;display:flex;flex-direction:column;gap:18px">
-    <div class="card animate" style="background:linear-gradient(135deg,#0a0d20,#0e0a20);border-color:rgba(108,63,196,0.18)">
-      <div class="section-header"><div class="section-title">Bridge USDC and EURC</div><span class="badge badge-purple">Circle CCTP V2</span></div>
-      <div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:14px">Move test USDC or EURC from one network to another. Your tokens are burned on the first network and the same amount is created on the second one. Testnet only.</div>
-
-      <div class="swap-box">
-        <div class="form-label">From</div>
-        <div style="position:relative;margin-top:8px">
-          <button type="button" class="token-pill-sel" id="br-from-btn" style="width:100%;justify-content:space-between"></button>
-          <div id="br-from-menu" style="${menuBoxStyle};width:100%"></div>
+  <div style="width:100%;display:flex;flex-direction:column;gap:16px">
+    <div class="card animate">
+      <div class="section-header" style="margin-bottom:18px">
+        <div>
+          <div class="section-title" style="font-size:20px">Start Bridging</div>
+          <div style="font-size:13px;color:var(--text2)">Move USDC or EURC across testnets via Circle CCTP V2.</div>
         </div>
-        <div style="font-size:12px;color:var(--text2);margin-top:8px" id="br-from-bal">Balance: —</div>
+        <span class="badge badge-yellow">CCTP V2</span>
       </div>
 
-      <div style="text-align:center;padding:12px 0"><button type="button" class="swap-arrow-btn" id="br-flip" aria-label="Swap networks">⇅</button></div>
-
-      <div class="swap-box" style="margin-top:0">
-        <div class="form-label">To</div>
-        <div style="position:relative;margin-top:8px">
-          <button type="button" class="token-pill-sel" id="br-to-btn" style="width:100%;justify-content:space-between"></button>
-          <div id="br-to-menu" style="${menuBoxStyle};width:100%"></div>
+      <div class="bridge-chain-row" data-keep-cols>
+        <div class="bridge-chain-col">
+          <div class="form-label">Source Chain</div>
+          <button type="button" class="token-pill-sel bridge-chain-btn" id="br-from-btn"></button>
+          <div id="br-from-menu" style="${menuBoxStyle};width:240px"></div>
         </div>
-        <div style="font-size:12px;color:var(--text2);margin-top:8px" id="br-to-note">You receive on your connected wallet address.</div>
+        <button type="button" class="swap-arrow-btn" id="br-flip" aria-label="Swap networks" style="margin-bottom:4px">⇄</button>
+        <div class="bridge-chain-col">
+          <div class="form-label">Destination Chain</div>
+          <button type="button" class="token-pill-sel bridge-chain-btn" id="br-to-btn"></button>
+          <div id="br-to-menu" style="${menuBoxStyle};left:auto;right:0;width:240px"></div>
+        </div>
       </div>
 
-      <div class="swap-box" style="margin-top:14px">
-        <div class="form-label">Amount</div>
-        <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
-          <input class="swap-amount" id="br-amount" placeholder="0.00" inputmode="decimal" autocomplete="off">
+      <div class="send-box">
+        <div class="send-box-top" style="margin-bottom:8px">
+          <label class="form-label" style="margin:0" for="br-amount">Amount</label>
+        </div>
+        <div class="send-amount-row">
           <div style="position:relative">
             <button type="button" class="token-pill-sel" id="br-tok-btn"></button>
-            <div id="br-tok-menu" style="${menuBoxStyle};left:auto;right:0;min-width:260px"></div>
+            <div id="br-tok-menu" style="${menuBoxStyle};min-width:240px"></div>
           </div>
+          <input class="form-input send-amount-input" id="br-amount" placeholder="0.00" inputmode="decimal" autocomplete="off">
         </div>
-        <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:8px">
-          <button type="button" class="pct-btn" data-pct="25">25%</button>
-          <button type="button" class="pct-btn" data-pct="50">50%</button>
-          <button type="button" class="pct-btn" data-pct="75">75%</button>
-          <button type="button" class="pct-btn pct-btn-max" data-pct="100">MAX</button>
+        <div class="send-box-foot">
+          <div style="font-size:12.5px;color:var(--text2);font-weight:600" id="br-from-bal">Balance: —</div>
+          <div style="display:flex;gap:6px">
+            <button type="button" class="pct-btn" data-pct="25">25%</button>
+            <button type="button" class="pct-btn" data-pct="50">50%</button>
+            <button type="button" class="pct-btn" data-pct="75">75%</button>
+            <button type="button" class="pct-btn pct-btn-max" data-pct="100">MAX</button>
+          </div>
         </div>
       </div>
 
-      <div class="info-box" style="margin-top:16px">
+      <div style="font-size:12px;color:var(--text2);margin-bottom:12px" id="br-to-note">You receive on your connected wallet address.</div>
+
+      <div class="info-box">
         <div class="info-row"><span class="k">Estimated time</span><span class="v" id="br-time">—</span></div>
         <div class="info-row"><span class="k">Transfer speed</span><span class="v" id="br-speed" style="text-align:right">—</span></div>
         <div class="info-row"><span class="k">Bridge fee</span><span class="v green" id="br-fee">—</span></div>
-
         <div class="info-row"><span class="k">You receive</span><span class="v yellow" id="br-receive">—</span></div>
         <div class="info-row"><span class="k">Gas you need</span><span class="v" id="br-gas" style="text-align:right">—</span></div>
       </div>
+
       <div id="br-hint" style="display:none"></div>
       <div id="br-msg" style="display:none"></div>
       <button type="button" class="tx-btn tx-btn-yellow" id="br-btn" style="margin-top:14px"><span id="br-btn-content">Connect Wallet</span></button>
-      <div style="font-size:11px;color:var(--text2);margin-top:10px">Need test USDC? <a href="${ARC.faucetUrl}" target="_blank" rel="noopener" style="color:var(--yellow)">Circle faucet</a></div>
+      <div style="font-size:12px;color:var(--text2);margin-top:12px;text-align:center">Need test USDC? <a href="${ARC.faucetUrl}" target="_blank" rel="noopener" style="color:var(--yellow-ink);font-weight:700;text-decoration:none">Circle faucet ↗</a></div>
     </div>
 
-    <div class="card animate" id="br-track-card" style="display:none">
-      <div class="section-header"><div class="section-title">Transfer progress</div><span id="br-track-badge"></span></div>
+    <div class="card card-compact animate" id="br-track-card" style="display:none">
+      <div class="section-header" style="margin-bottom:10px"><div class="section-title" style="font-size:16px">Transfer progress</div><span id="br-track-badge"></span></div>
       <div id="br-track"></div>
     </div>
 
-    <div class="card animate">
-      <div class="section-header"><div class="section-title">Bridge history</div></div>
+    <div class="card card-compact animate">
+      <div class="section-header" style="margin-bottom:8px"><div class="section-title" style="font-size:16px">Bridge history</div></div>
       <div id="br-history"></div>
     </div>
   </div>`;

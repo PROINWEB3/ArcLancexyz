@@ -276,11 +276,11 @@ export const CIRCLE_KIT_KEY: string = readEnv('VITE_CIRCLE_KIT_KEY')
 export const CIRCLE_KIT_KEY_CONFIGURED: boolean = CIRCLE_KIT_KEY.length > 0
 export const KIT_KEY_NOT_CONFIGURED_MESSAGE = 'Not configured: set VITE_CIRCLE_KIT_KEY to enable this feature.'
 
-/** Milestone escrow contract on Arc Testnet. Empty until you set VITE_ESCROW_ADDRESS. */
-export const ESCROW_ADDRESS: string = readAddress('VITE_ESCROW_ADDRESS')
+/** Milestone escrow contract on Arc Testnet. Defaults to the live Arc Testnet deployment. */
+export const ESCROW_ADDRESS: string = readAddress('VITE_ESCROW_ADDRESS') || '0xae2eca889198f06b808a043430e94bf062d38c61'
 
-/** P2P (USDC to local currency) escrow contract on Arc Testnet. Empty until you set VITE_P2P_ADDRESS. */
-export const P2P_ADDRESS: string = readAddress('VITE_P2P_ADDRESS')
+/** P2P (USDC to local currency) escrow contract on Arc Testnet. Defaults to the live Arc Testnet deployment. */
+export const P2P_ADDRESS: string = readAddress('VITE_P2P_ADDRESS') || '0xc1fe0448bfbdfaf1beace88f3a4b6275c2afcb4e'
 
 /** On-chain username registry contract on Arc Testnet. Empty until you set VITE_USERNAME_REGISTRY_ADDRESS. */
 export const USERNAME_REGISTRY_ADDRESS: string = readAddress('VITE_USERNAME_REGISTRY_ADDRESS')

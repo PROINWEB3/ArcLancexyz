@@ -44,7 +44,7 @@ function menuHtml(side) {
     const supported = SWAP_TOKENS.includes(t);
     const style = supported ? menuItemStyle : `${menuItemStyle};opacity:.5;cursor:not-allowed`;
     const sub = supported ? esc(TOKEN_NAMES[t]) : esc(CIRBTC_REASON);
-    return `<div data-side="${side}" data-tok="${t}" style="${style}" ${supported ? `onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background=''"` : ''}>${tokIcon(t, 24)}<div style="flex:1"><div>${t}</div><div style="font-size:11px;color:var(--text2);font-weight:500;line-height:1.4">${sub}</div></div><div style="font-size:11px;color:var(--text2)">${WalletState.connected() && supported ? fmtAmount(balanceOf(t), 2) : ''}</div></div>`;
+    return `<div data-side="${side}" data-tok="${t}" style="${style}" ${supported ? `onmouseover="this.style.background='var(--surface)'" onmouseout="this.style.background=''"` : ''}>${tokIcon(t, 24)}<div style="flex:1"><div>${t}</div><div style="font-size:11px;color:var(--text2);font-weight:500;line-height:1.4">${sub}</div></div><div style="font-size:11px;color:var(--text2)">${WalletState.connected() && supported ? fmtAmount(balanceOf(t), 2) : ''}</div></div>`;
   }).join('');
 }
 
@@ -52,27 +52,40 @@ function build() {
   const root = $('swap-root');
   if (!root) return false;
   root.innerHTML = `
-  <div style="max-width:480px;margin:0 auto;width:100%;display:flex;flex-direction:column;gap:18px">
-    <div class="card animate" style="padding:12px 16px">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="form-label" style="margin:0">Swap with</span>
-        <div class="slip-btns" id="swap-route-btns"><button type="button" class="slip-btn" data-route="appkit">Circle App Kit</button><button type="button" class="slip-btn" data-route="stablefx">Circle StableFX</button></div></div>
-      <div style="font-size:11px;color:var(--text2);margin-top:8px;line-height:1.6" id="swap-route-note"></div>
+  <div style="width:100%;display:flex;flex-direction:column;gap:16px">
+    <div class="card card-compact animate">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <span class="form-label" style="margin:0">Swap Engine</span>
+        <div class="slip-btns" id="swap-route-btns">
+          <button type="button" class="slip-btn" data-route="appkit">Circle App Kit</button>
+          <button type="button" class="slip-btn" data-route="stablefx">Circle StableFX</button>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--text2);margin-top:8px;line-height:1.5" id="swap-route-note"></div>
     </div>
+
     <div id="swap-appkit" style="display:none"></div>
-    <div class="card animate" id="swap-sfx" style="display:none;background:linear-gradient(135deg,#0d1000,#111500);border-color:rgba(245,197,24,0.15)">
-      <div class="section-header"><div class="section-title">Swap</div><span class="badge badge-yellow">Arc Testnet</span></div>
+
+    <div class="card animate" id="swap-sfx" style="display:none">
+      <div class="section-header" style="margin-bottom:16px">
+        <div>
+          <div class="section-title" style="font-size:20px">Swap Tokens</div>
+          <div style="font-size:13px;color:var(--text2)">Fixed-rate USDC ↔ EURC quotes via Circle StableFX.</div>
+        </div>
+        <span class="badge badge-yellow">Arc Testnet</span>
+      </div>
 
       <div class="swap-box">
-        <div class="form-label">You pay</div>
-        <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+        <div class="form-label" style="margin-bottom:6px">You pay</div>
+        <div style="display:flex;align-items:center;gap:10px">
           <input class="swap-amount" id="sw-amount" placeholder="0.00" inputmode="decimal" autocomplete="off">
           <div style="position:relative">
             <button type="button" class="token-pill-sel" id="sw-in-btn"></button>
-            <div id="sw-in-menu" style="${menuBoxStyle};left:auto;right:0;min-width:260px"></div>
+            <div id="sw-in-menu" style="${menuBoxStyle};left:auto;right:0;min-width:250px"></div>
           </div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:8px;flex-wrap:wrap">
-          <div style="font-size:12px;color:var(--text2)" id="swapInBalance">Balance: —</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);gap:8px;flex-wrap:wrap">
+          <div style="font-size:12px;color:var(--text2);font-weight:600" id="swapInBalance">Balance: —</div>
           <div style="display:flex;gap:6px">
             <button type="button" class="pct-btn" data-pct="25">25%</button>
             <button type="button" class="pct-btn" data-pct="50">50%</button>
@@ -82,37 +95,39 @@ function build() {
         </div>
       </div>
 
-      <div style="text-align:center;padding:12px 0"><button type="button" class="swap-arrow-btn" id="sw-flip" aria-label="Switch tokens">⇅</button></div>
-
-      <div class="swap-box" style="margin-top:0">
-        <div class="form-label">You receive</div>
-        <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
-          <input class="swap-amount" id="sw-out" placeholder="0.00" readonly style="opacity:.7">
-          <div style="position:relative">
-            <button type="button" class="token-pill-sel" id="sw-out-btn"></button>
-            <div id="sw-out-menu" style="${menuBoxStyle};left:auto;right:0;min-width:260px"></div>
-          </div>
-        </div>
-        <div style="font-size:12px;color:var(--text2);margin-top:8px" id="swapOutBalance">Balance: —</div>
+      <div style="display:flex;justify-content:center;margin:-12px 0;position:relative;z-index:2">
+        <button type="button" class="swap-arrow-btn" id="sw-flip" aria-label="Switch tokens">⇅</button>
       </div>
 
-      <div class="info-box" style="margin-top:16px">
+      <div class="swap-box">
+        <div class="form-label" style="margin-bottom:6px">You receive</div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <input class="swap-amount" id="sw-out" placeholder="0.00" readonly style="opacity:.8">
+          <div style="position:relative">
+            <button type="button" class="token-pill-sel" id="sw-out-btn"></button>
+            <div id="sw-out-menu" style="${menuBoxStyle};left:auto;right:0;min-width:250px"></div>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--text2);font-weight:600;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)" id="swapOutBalance">Balance: —</div>
+      </div>
+
+      <div class="info-box" style="margin-top:14px">
         <div class="info-row"><span class="k">Rate</span><span class="v" id="swapRate">—</span></div>
         <div class="info-row"><span class="k">Minimum received</span><span class="v yellow" id="swapMinReceived">—</span></div>
         <div class="info-row"><span class="k">StableFX fee</span><span class="v" id="swapFee">—</span></div>
-        <div class="info-row"><span class="k">Network fee</span><span class="v green" id="swapNetFee" style="text-align:right">The swap itself needs no gas. Approval costs a little USDC gas.</span></div>
+        <div class="info-row"><span class="k">Network fee</span><span class="v green" id="swapNetFee" style="text-align:right">Approval costs a little USDC gas.</span></div>
         <div class="info-row"><span class="k">Quote expires in</span><span class="v" id="swapExpiry">—</span></div>
       </div>
-      <div style="font-size:11px;color:var(--text2);margin-top:8px" id="swapRateNote">Quotes come from Circle StableFX. Minimum swap is ${MIN_SWAP_USDC} USDC.</div>
 
-      <div id="swapNotice" style="display:none;margin-top:12px;padding:12px 14px;border-radius:12px;font-size:12px;line-height:1.6"></div>
-      <div id="swapRun" style="margin-top:14px"></div>
+      <div id="swapNotice" style="display:none;margin-top:12px;padding:12px 14px;border-radius:12px;font-size:12.5px;line-height:1.5"></div>
+      <div id="swapRun" style="margin-top:12px"></div>
 
       <button type="button" class="tx-btn tx-btn-yellow" id="swapBtn" style="margin-top:14px"><span id="swapBtnContent">Connect Wallet</span></button>
+      <div style="font-size:11.5px;color:var(--text3);margin-top:12px" id="swapRateNote">Quotes come from Circle StableFX. Minimum swap is ${MIN_SWAP_USDC} USDC.</div>
     </div>
 
-    <div class="card animate">
-      <div class="section-header"><div class="section-title">Swap history</div></div>
+    <div class="card card-compact animate">
+      <div class="section-header" style="margin-bottom:8px"><div class="section-title" style="font-size:16px">Swap history</div></div>
       <div id="swap-history"></div>
     </div>
   </div>`;

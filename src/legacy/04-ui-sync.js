@@ -216,7 +216,8 @@ const UISync = (() => {
 
   function refreshHistory() {
     renderHistory('home-history', WalletState.getTxHistory().slice(0,6));
-    renderHistory('swap-history', WalletState.getTxHistory('swap'));
+    if (typeof calcSwapOut === 'function') calcSwapOut();
+    else renderHistory('swap-history', WalletState.getTxHistory('swap'));
     renderHistory('bridge-history', WalletState.getTxHistory('bridge'));
     renderPayHistory();
     const sentToday = WalletState.getTxHistory('send').filter(t => new Date(t.timestamp).toDateString() === new Date().toDateString()).length;
@@ -348,20 +349,21 @@ const UISync = (() => {
       const showEscrowRelease = inv.isEscrow && (inv.status === 'paid' || inv.escrowStatus === 'Locked in Escrow');
       
       return `<div class="tx-row" style="flex-wrap:wrap;gap:8px">
-        <div class="tx-icon" style="background:rgba(245,197,24,0.1);color:var(--yellow)">${uiIcon('file',18)}</div>
+        <div class="tx-icon" style="background:var(--yellow-soft);color:var(--yellow-ink);border:1px solid var(--yellow-border)">${uiIcon('file',18)}</div>
         <div style="flex:1;min-width:120px">
           <div class="tx-name">${inv.number} — ${inv.client}</div>
           <div class="tx-time">${inv.yourName ? 'From: '+inv.yourName+' · ' : ''}${new Date(inv.createdAt).toLocaleDateString()}${inv.due ? ' · Due: ' + formatDue(inv.due) : ''}</div>
           ${inv.project ? `<div style="font-size:11px;color:var(--text2)">Project: ${inv.project}</div>` : ''}
-          ${inv.isEscrow ? `<div style="font-size:10px;color:#c4b5fd;margin-top:2px">Escrow tag · saved in this browser, funds not locked</div>` : ''}
+          ${inv.isEscrow ? `<div style="font-size:11px;color:var(--yellow-ink);margin-top:2px;font-weight:600">Escrow tag · saved in this browser, funds not locked</div>` : ''}
         </div>
         ${badgeHtml}
-        <div class="tx-amount" style="color:var(--yellow);margin-left:8px">${inv.amount} USDC</div>
-        <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
-          ${canPay ? `<button onclick="TxManager.payInvoice(${idx})" style="padding:6px 12px;background:linear-gradient(135deg,var(--yellow),#d4a017);color:#000;border:none;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;font-family:'Outfit',sans-serif">PAY</button>` : ''}
-          ${showEscrowRelease ? `<button onclick="releaseEscrowInvoice(${idx})" style="padding:6px 12px;background:rgba(108,63,196,0.2);color:#c4b5fd;border:1px solid rgba(108,63,196,0.4);border-radius:8px;font-size:11px;font-weight:700;cursor:pointer">Release</button><button onclick="disputeEscrowInvoice(${idx})" style="padding:6px 12px;background:rgba(239,68,68,0.12);color:var(--red);border:1px solid rgba(239,68,68,0.3);border-radius:8px;font-size:11px;font-weight:700;cursor:pointer">Dispute</button>` : ''}
-          ${(isPending || isOverdue) && !inv.isEscrow ? `<button onclick="WalletState.markInvoicePaid(${idx})" style="padding:6px 12px;background:rgba(0,230,118,0.15);color:var(--green);border:1px solid rgba(0,230,118,0.3);border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;font-family:'Outfit',sans-serif">✓ Mark Paid</button>` : ''}
-          ${isPending || isOverdue ? `<button onclick="shareInvoiceReminder('${inv.client.replace(/'/g, "\\'")}', '${inv.number.replace(/'/g, "\\'")}', '${inv.amount}', '${inv.walletAddr || ''}')" style="padding:6px 12px;background:rgba(0,230,118,0.08);color:var(--green);border:1px solid rgba(0,230,118,0.2);border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;font-family:'Outfit',sans-serif">Remind</button>` : ''}
+        <div class="tx-amount" style="color:var(--ink);font-weight:800;margin-left:8px">${inv.amount} USDC</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+          ${canPay ? `<button class="btn btn-sm btn-primary" onclick="TxManager.payInvoice(${idx})" style="min-height:30px;padding:0 12px;font-size:11.5px">Pay</button>` : ''}
+          ${showEscrowRelease ? `<button class="btn btn-sm btn-purple" onclick="releaseEscrowInvoice(${idx})" style="min-height:30px;padding:0 10px;font-size:11.5px">Release</button><button class="btn btn-sm btn-danger" onclick="disputeEscrowInvoice(${idx})" style="min-height:30px;padding:0 10px;font-size:11.5px">Dispute</button>` : ''}
+          ${(isPending || isOverdue) && !inv.isEscrow ? `<button class="btn btn-sm btn-ghost" onclick="WalletState.markInvoicePaid(${idx})" style="min-height:30px;padding:0 10px;font-size:11.5px;color:var(--green);border-color:rgba(22,163,74,0.28);background:var(--green-soft)">✓ Mark Paid</button>` : ''}
+          ${isPending || isOverdue ? `<button class="btn btn-sm btn-ghost" onclick="shareInvoiceReminder('${inv.client.replace(/'/g, "\\'")}', '${inv.number.replace(/'/g, "\\'")}', '${inv.amount}', '${inv.walletAddr || ''}')" style="min-height:30px;padding:0 10px;font-size:11.5px">Remind</button>` : ''}
+          <button class="btn btn-sm btn-ghost" onclick="downloadSavedInvoicePDF(${idx})" style="min-height:30px;padding:0 10px;font-size:11.5px" title="Download Invoice PDF">PDF</button>
         </div>
       </div>`;
     }).join('');

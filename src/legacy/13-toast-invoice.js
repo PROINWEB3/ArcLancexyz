@@ -92,10 +92,10 @@ function updateInvLocalCurrency() {
   if (!amt) { if(preview) preview.style.display='none'; return; }
   if(preview) preview.style.display='flex';
   const el = (id, val) => { const e = document.getElementById(id); if(e) e.textContent = val; };
-  el('inv-pkr', formatLocal(amt, LocalRates.PKR) + ' PKR');
-  el('inv-inr', formatLocal(amt, LocalRates.INR) + ' INR');
-  el('inv-bdt', formatLocal(amt, LocalRates.BDT) + ' BDT');
-  el('inv-ngn', formatLocal(amt, LocalRates.NGN) + ' NGN');
+  el('inv-pkr', formatLocal(amt, LocalRates.PKR));
+  el('inv-inr', formatLocal(amt, LocalRates.INR));
+  el('inv-bdt', formatLocal(amt, LocalRates.BDT));
+  el('inv-ngn', formatLocal(amt, LocalRates.NGN));
 }
 
 /* ══════════════════════════════════════
@@ -192,24 +192,27 @@ function copyPayLink() {
 /* ══════════════════════════════════════
    PDF INVOICE DOWNLOAD
 ══════════════════════════════════════ */
-function downloadInvoicePDF() {
-  const client    = document.getElementById('inv-client')?.value?.trim();
-  const yourName  = document.getElementById('inv-your-name')?.value?.trim();
-  const number    = document.getElementById('inv-number')?.value?.trim();
-  const amount    = parseFloat(document.getElementById('inv-amount')?.value) || 0;
-  const desc      = document.getElementById('inv-desc')?.value?.trim();
+function downloadInvoicePDF(savedInv) {
+  const invObj    = (savedInv && typeof savedInv === 'object') ? savedInv : null;
+  const client    = invObj ? (invObj.client || '').trim()    : document.getElementById('inv-client')?.value?.trim();
+  const yourName  = invObj ? (invObj.yourName || 'Freelancer').trim() : document.getElementById('inv-your-name')?.value?.trim();
+  const number    = invObj ? (invObj.number || '').trim()    : document.getElementById('inv-number')?.value?.trim();
+  const amount    = parseFloat(invObj ? invObj.amount : document.getElementById('inv-amount')?.value) || 0;
+  const desc      = invObj ? (invObj.desc || 'Freelance services').trim() : document.getElementById('inv-desc')?.value?.trim();
 
   if (!client || !yourName || !number || !amount || !desc) {
     showToast('Please fill all required fields first');
     return;
   }
 
-  const due         = document.getElementById('inv-due')?.value?.trim() || 'On receipt';
-  const notes       = document.getElementById('inv-notes')?.value?.trim() || '';
-  const addr        = document.getElementById('inv-addr')?.value?.trim() || WalletState.getAddr() || 'Not specified';
-  const clientEmail = document.getElementById('inv-client-email')?.value?.trim() || '';
-  const username    = document.getElementById('inv-username')?.value?.trim() || '';
-  const today       = new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+  const due         = (invObj ? invObj.due : document.getElementById('inv-due')?.value)?.trim() || 'On receipt';
+  const notes       = (invObj ? invObj.notes : document.getElementById('inv-notes')?.value)?.trim() || '';
+  const addr        = (invObj ? invObj.walletAddr : document.getElementById('inv-addr')?.value)?.trim() || WalletState.getAddr() || 'Not specified';
+  const clientEmail = (invObj ? invObj.clientEmail : document.getElementById('inv-client-email')?.value)?.trim() || '';
+  const username    = (invObj ? invObj.username : document.getElementById('inv-username')?.value)?.trim() || '';
+  const today       = invObj && invObj.createdAt
+    ? new Date(invObj.createdAt).toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'})
+    : new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
 
   // Parse line items from description — one per line if user used newlines
   const lines = desc.split('\n').map(l => l.trim()).filter(Boolean);
@@ -454,5 +457,12 @@ function downloadInvoicePDF() {
   showToast(`Invoice ${number} downloaded! Open and press Ctrl+P → Save as PDF`);
 }
 
+function downloadSavedInvoicePDF(idx) {
+  const invs = (typeof WalletState !== 'undefined' && WalletState.getInvoices) ? WalletState.getInvoices() : [];
+  const inv = invs[idx];
+  if (!inv) { showToast('Invoice not found'); return; }
+  downloadInvoicePDF(inv);
+}
+window.downloadSavedInvoicePDF = downloadSavedInvoicePDF;
 
-publish({ activeToasts, showToast, LocalRates, formatLocal, updateLocalCurrencies, updateInvLocalCurrency, updatePayLinkPreview, copyPayLink, downloadInvoicePDF });
+publish({ activeToasts, showToast, LocalRates, formatLocal, updateLocalCurrencies, updateInvLocalCurrency, updatePayLinkPreview, copyPayLink, downloadInvoicePDF, downloadSavedInvoicePDF });

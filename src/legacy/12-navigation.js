@@ -147,30 +147,9 @@ const ActivityGraph = (() => {
 })();
 
 
-let _sidebarExpanded=false;
+let _sidebarExpanded=true;
 async function navigate(page, el) { const openReceiveTab = page === 'receive'; if (openReceiveTab) page = 'payments';
   toggleMobileNav(false);
-  // 2. If connected, check if Arc Testnet is selected and switch silently if wrong network
-  const provider = WalletManager.getProvider();
-  if (provider) {
-    try {
-      const chainId = await provider.request({ method: 'eth_chainId' }).catch(() => null);
-      if (chainId) {
-        const chainStr = String(chainId).toLowerCase();
-        const isArcNetwork = chainStr === ARC.chainIdHex.toLowerCase() || 
-                             chainStr === String(ARC.chainId) ||
-                             chainStr.includes(ARC.chainIdHex.slice(2).toLowerCase());
-        
-        if (!isArcNetwork) {
-          console.log(`[ArcLance Web3] Wrong network detected (${chainId}). Auto-switching to Arc Testnet...`);
-          // Trigger auto-switch silently in background
-          WalletManager.ensureArcNetwork(provider);
-        }
-      }
-    } catch (err) {
-      console.warn(`[ArcLance Web3] Failed to query chainId on navigation:`, err);
-    }
-  }
 
   const titles = {
     home: "Home | ArcLance",
@@ -194,6 +173,17 @@ async function navigate(page, el) { const openReceiveTab = page === 'receive'; i
     roadmap: "Roadmap | ArcLance"
   };
   if (titles[page]) document.title = titles[page];
+  const topTitle = document.getElementById('topbarPageTitle');
+  if (topTitle && titles[page]) topTitle.textContent = titles[page].split(' | ')[0];
+
+  const mobNav = document.getElementById('mobileBottomNav');
+  if (mobNav) {
+    const primaryMob = new Set(['home', 'payments', 'invoices', 'paylink']);
+    const activeMob = primaryMob.has(page) ? page : 'more';
+    mobNav.querySelectorAll('.mobile-nav-item').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mobPage === activeMob);
+    });
+  }
 
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));

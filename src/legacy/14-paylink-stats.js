@@ -120,25 +120,82 @@ function updateMainPayLink() {
   if (el('pl-amount-preview')) el('pl-amount-preview').textContent = (numAmt || '—') + ' USDC';
   if (el('pl-usd-preview')) el('pl-usd-preview').textContent = numAmt ? `≈ $${numAmt.toFixed(2)} USD` : '≈ $— USD';
 
+  const localBox = el('pl-local-preview');
   if (numAmt > 0 && typeof LocalRates !== 'undefined') {
+    if (localBox) localBox.style.display = 'flex';
     if (el('pl-pkr')) el('pl-pkr').textContent = formatLocal(numAmt, LocalRates.PKR);
     if (el('pl-inr')) el('pl-inr').textContent = formatLocal(numAmt, LocalRates.INR);
     if (el('pl-bdt')) el('pl-bdt').textContent = formatLocal(numAmt, LocalRates.BDT);
+    if (el('pl-ngn')) el('pl-ngn').textContent = formatLocal(numAmt, LocalRates.NGN);
   } else {
+    if (localBox) localBox.style.display = 'none';
     if (el('pl-pkr')) el('pl-pkr').textContent = '—';
     if (el('pl-inr')) el('pl-inr').textContent = '—';
     if (el('pl-bdt')) el('pl-bdt').textContent = '—';
+    if (el('pl-ngn')) el('pl-ngn').textContent = '—';
   }
 
-  // If VITE_USERNAME_REGISTRY_ADDRESS is empty, keep the old behavior
+  // If VITE_USERNAME_REGISTRY_ADDRESS is empty, resolve local username if typed, or show direct wallet address
   if (!isRegistryConfigured()) {
+    // Empty or placeholder
+    if (!rawWallet || rawWallet === 'your-wallet-address') {
+      plWalletBlocked = false;
+      plResolvedAddress = '';
+      plResolvedName = '';
+      setPlCopyButtonsDisabled(false);
+      if (resolveEl) { resolveEl.style.display = 'none'; resolveEl.textContent = ''; }
+      if (el('pl-wallet-preview')) { el('pl-wallet-preview').style.color = 'var(--green)'; el('pl-wallet-preview').textContent = 'your-wallet-address'; }
+      if (el('main-pay-link-display')) el('main-pay-link-display').innerHTML = `https://arclance.xyz/pay/<span style="color:var(--green)">your-wallet-address</span>/<span style="color:var(--yellow-ink)">${amt}</span>/<span style="color:#6B46C1">${serviceSlug}</span>`;
+      return;
+    }
+
+    // Direct 0x EVM address
+    if (/^0x[0-9a-fA-F]{40}$/.test(rawWallet)) {
+      plWalletBlocked = false;
+      plResolvedAddress = rawWallet;
+      plResolvedName = '';
+      setPlCopyButtonsDisabled(false);
+      if (resolveEl) { resolveEl.style.display = 'none'; resolveEl.textContent = ''; }
+      if (el('pl-wallet-preview')) { el('pl-wallet-preview').style.color = 'var(--green)'; el('pl-wallet-preview').textContent = rawWallet; }
+      if (el('main-pay-link-display')) el('main-pay-link-display').innerHTML = `https://arclance.xyz/pay/<span style="color:var(--green)">${rawWallet}</span>/<span style="color:var(--yellow-ink)">${amt}</span>/<span style="color:#6B46C1">${serviceSlug}</span>`;
+      return;
+    }
+
+    // Username typed in local mode (e.g. @ali-hassan)
+    const cleanLocal = rawWallet.replace(/^@/, '').trim().toLowerCase();
+    const localAddr = typeof resolveUsername === 'function' ? resolveUsername(cleanLocal) : null;
+    if (localAddr && /^0x[0-9a-fA-F]{40}$/.test(localAddr)) {
+      plWalletBlocked = false;
+      plResolvedAddress = localAddr;
+      plResolvedName = cleanLocal;
+      setPlCopyButtonsDisabled(false);
+      const shortLocal = formatShortAddr(localAddr);
+      if (resolveEl) {
+        resolveEl.style.display = 'block';
+        resolveEl.style.color = 'var(--green)';
+        resolveEl.textContent = `✓ @${cleanLocal} (${shortLocal} · saved in this browser)`;
+      }
+      if (el('pl-wallet-preview')) {
+        el('pl-wallet-preview').style.color = 'var(--green)';
+        el('pl-wallet-preview').textContent = `${cleanLocal} (${shortLocal})`;
+      }
+      if (el('main-pay-link-display')) {
+        el('main-pay-link-display').innerHTML = `https://arclance.xyz/pay/<span style="color:var(--green)">${localAddr}</span>/<span style="color:var(--yellow-ink)">${amt}</span>/<span style="color:#6B46C1">${serviceSlug}</span>?u=<span style="color:var(--green)">${cleanLocal}</span>`;
+      }
+      return;
+    }
+
     plWalletBlocked = false;
     plResolvedAddress = '';
     plResolvedName = '';
     setPlCopyButtonsDisabled(false);
-    if (resolveEl) { resolveEl.style.display = 'none'; resolveEl.textContent = ''; }
+    if (resolveEl) {
+      resolveEl.style.display = 'block';
+      resolveEl.style.color = 'var(--text2)';
+      resolveEl.textContent = `Username @${cleanLocal} is not saved in this browser yet. Paste a 0x wallet address or save @${cleanLocal} in Send & Receive → Username.`;
+    }
     if (el('pl-wallet-preview')) { el('pl-wallet-preview').style.color = 'var(--green)'; el('pl-wallet-preview').textContent = wallet; }
-    if (el('main-pay-link-display')) el('main-pay-link-display').innerHTML = `https://arclance.xyz/pay/<span style="color:var(--green)">${wallet}</span>/<span style="color:var(--yellow)">${amt}</span>/<span style="color:#a78bfa">${serviceSlug}</span>`;
+    if (el('main-pay-link-display')) el('main-pay-link-display').innerHTML = `https://arclance.xyz/pay/<span style="color:var(--green)">${wallet}</span>/<span style="color:var(--yellow-ink)">${amt}</span>/<span style="color:#6B46C1">${serviceSlug}</span>`;
     return;
   }
 
@@ -227,22 +284,20 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 async function handlePayLinkPreviewPay() {
-  if (!WalletState.connected()) {
-    WalletManager.openModal();
-    return;
-  }
-  
   const rawRecipient = document.getElementById('pl-wallet')?.value?.trim() || '';
   const amtStr = document.getElementById('pl-amount')?.value?.trim();
   const service = document.getElementById('pl-service')?.value?.trim() || 'Freelance Services';
   const amount = parseFloat(amtStr) || 0;
-  
+
   if (!rawRecipient || rawRecipient === 'your-wallet-address') {
-    showToast("No recipient wallet address available");
+    showToast("Enter your wallet address or @username first to preview checkout");
     return;
   }
 
   let recipient = rawRecipient;
+  let displayName = '';
+  let onChain = false;
+  let shortAddress = '';
   if (!/^0x[0-9a-fA-F]{40}$/.test(rawRecipient)) {
     const res = await resolvePlUsername(rawRecipient);
     if (!res.ok || !res.address) {
@@ -250,51 +305,18 @@ async function handlePayLinkPreviewPay() {
       return;
     }
     recipient = res.address;
+    displayName = res.name;
+    onChain = isRegistryConfigured();
+    shortAddress = res.shortAddress;
   }
 
   if (amount <= 0) {
-    showToast("Please enter a valid payment amount first");
+    showToast("Enter a payment amount first to preview checkout");
     return;
   }
-  
-  const fee = 0.12;
-  if (amount + fee > WalletState.getTokenBal('USDC', 'ARC')) {
-    showToast(`Insufficient USDC (need ${(amount + fee).toFixed(2)} USDC)`);
-    return;
-  }
-  
-  const btn = document.getElementById('plPreviewPayBtn');
-  
-  try {
-    if (btn) { btn.disabled = true; btn.innerHTML = '<div class="spinner"></div> Signing...'; }
-    const shortRecipient = recipient.slice(0,6) + '...' + recipient.slice(-4);
-    showToast(`Sign payment of ${amount} USDC to ${shortRecipient}...`);
-    const provider = WalletManager.getProvider();
-    if (!provider) throw new Error("No wallet connected");
-    
-    const txHash = await TxManager._sendNativeTx(provider, recipient, amount);
-    
-    if (btn) { btn.innerHTML = '<div class="spinner"></div> Confirming...'; }
-    showToast(`Payment submitted! Tx: ${txHash.slice(0,10)}…`);
-    await new Promise(r => setTimeout(r, 2000));
-    
-     // Deduct and add history row
-    WalletState.addTx({
-      type: 'send',
-      label: `Paid ${shortRecipient} for ${service}`,
-      display: `-${amount} USDC`,
-      hash: txHash,
-      to: recipient,
-      status: 'confirmed'
-    });
-    
-    showToast(`Paid ${amount} USDC successfully to ${shortRecipient}!`);
-    UISync.refresh();
-    WalletState.triggerChainSync();
-  } catch (err) {
-    showToast('Payment failed: ' + (err.message || err));
-  } finally {
-    if (btn) { btn.disabled = false; btn.innerHTML = 'Connect Wallet &amp; Pay'; }
+
+  if (typeof openPayLinkPayerView === 'function') {
+    openPayLinkPayerView(recipient, amount, service, displayName, { onChain, shortAddress });
   }
 }
 
@@ -304,6 +326,7 @@ async function copyMainPayLink() {
   const service = (document.getElementById('pl-service')?.value?.trim() || 'Freelance Services').replace(/\s+/g,'-');
 
   let target = rawWallet || 'your-wallet-address';
+  let displayName = '';
   if (isRegistryConfigured() && rawWallet && rawWallet !== 'your-wallet-address' && !/^0x[0-9a-fA-F]{40}$/.test(rawWallet)) {
     const res = await resolvePlUsername(rawWallet);
     if (!res.ok || !res.address) {
@@ -324,9 +347,15 @@ async function copyMainPayLink() {
   } else if (isRegistryConfigured() && plWalletBlocked) {
     showToast('Name not registered');
     return;
+  } else if (!isRegistryConfigured() && rawWallet && rawWallet !== 'your-wallet-address' && !/^0x[0-9a-fA-F]{40}$/.test(rawWallet)) {
+    const res = await resolvePlUsername(rawWallet);
+    if (res.ok && res.address) {
+      target = res.address;
+      displayName = res.name;
+    }
   }
 
-  navigator.clipboard.writeText(buildPayLink(target, amt, service)).then(()=>showToast('Payment link copied!')).catch(()=>showToast('Copy failed'));
+  navigator.clipboard.writeText(buildPayLink(target, amt, service, displayName)).then(()=>showToast('Payment link copied!')).catch(()=>showToast('Copy failed'));
 }
 
 function renderCountries() {

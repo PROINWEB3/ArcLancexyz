@@ -231,6 +231,7 @@ async function fetchLiveExchangeRates() {
           updateLocalCurrencies(usdcBal > 0 ? usdcBal : 1);
         }
         if (typeof updateInvLocalCurrency === 'function') updateInvLocalCurrency();
+        if (typeof updateMainPayLink === 'function') updateMainPayLink();
       }
     }
   } catch (err) {

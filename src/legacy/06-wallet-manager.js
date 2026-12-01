@@ -269,55 +269,6 @@ const WalletManager = (() => {
       container.appendChild(cardHtml);
     }
 
-    // Feature 15: Circle Modular Wallets - ERC-4337 + WebAuthn Passkey Login
-    const isPasskeyConnected = _addr && _walletKey === 'passkey';
-    if (!connectedCard || isPasskeyConnected) {
-      const passkeyCard = document.createElement('div');
-      passkeyCard.className = 'wallet-opt' + (isPasskeyConnected ? ' connected' : (_connecting === 'passkey' ? ' connecting' : ''));
-      passkeyCard.id = 'opt_passkey';
-      if (isPasskeyConnected) {
-        passkeyCard.innerHTML = `
-          <div class="wallet-opt-logo" style="background:rgba(34, 211, 238, 0.15); border:1px solid rgba(34, 211, 238, 0.3); font-size:20px">🔐</div>
-          <div style="flex:1">
-            <div class="wallet-opt-name" style="display:flex; align-items:center; gap:8px; font-weight:700">
-              Face ID / Touch ID
-              <span class="badge badge-green" style="font-size:10px">Connected</span>
-              <span class="badge badge-teal" style="font-size:10px">ERC-4337</span>
-            </div>
-            <div class="wallet-opt-sub" style="font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--green)">
-              ${_truncate(_addr)}
-            </div>
-          </div>
-          <button class="btn btn-sm btn-ghost" style="color:var(--red); border-color:rgba(239,68,68,0.25); background:rgba(239,68,68,0.05); font-weight:700; pointer-events: auto;" onclick="event.stopPropagation(); WalletManager.disconnect();">🔌 Disconnect</button>
-        `;
-        if (!connectedCard) container.appendChild(passkeyCard);
-      } else if (_connecting === 'passkey') {
-        passkeyCard.innerHTML = `
-          <div class="wallet-opt-logo" style="background:rgba(34, 211, 238, 0.15); border:1px solid rgba(34, 211, 238, 0.3); font-size:20px">🔐</div>
-          <div style="flex:1">
-            <div class="wallet-opt-name">Face ID / Touch ID</div>
-            <div class="wallet-opt-sub">Authenticating via WebAuthn...</div>
-          </div>
-          <div class="wallet-opt-status"><div class="wm-spinner"></div></div>
-        `;
-        container.appendChild(passkeyCard);
-      } else {
-        passkeyCard.onclick = () => WalletManager.connectPasskey();
-        passkeyCard.innerHTML = `
-          <div class="wallet-opt-logo" style="background:rgba(34, 211, 238, 0.15); border:1px solid rgba(34, 211, 238, 0.3); font-size:20px">🔐</div>
-          <div style="flex:1">
-            <div class="wallet-opt-name" style="display:flex; align-items:center; gap:8px">
-              Face ID / Touch ID
-              <span class="badge badge-teal" style="font-size:10px">Passkey</span>
-            </div>
-            <div class="wallet-opt-sub">Circle Modular Wallets · No seed phrase required</div>
-          </div>
-          <div class="wallet-opt-status"><span class="badge badge-green">Ready</span></div>
-        `;
-        container.appendChild(passkeyCard);
-      }
-    }
-
     // Render Detected Wallets once, ensuring no duplicates
     detectedCards.forEach(c => {
       const nameKey = c.wallet.name.toLowerCase();
@@ -335,6 +286,55 @@ const WalletManager = (() => {
       const cardHtml = _createWalletCardHtml(c);
       container.appendChild(cardHtml);
     });
+
+    // Optional: WebAuthn Passkey Device Preview Account (clearly labeled as local device preview, placed after real EVM wallets)
+    const isPasskeyConnected = _addr && _walletKey === 'passkey';
+    if (!connectedCard || isPasskeyConnected) {
+      const passkeyCard = document.createElement('div');
+      passkeyCard.className = 'wallet-opt' + (isPasskeyConnected ? ' connected' : (_connecting === 'passkey' ? ' connecting' : ''));
+      passkeyCard.id = 'opt_passkey';
+      if (isPasskeyConnected) {
+        passkeyCard.innerHTML = `
+          <div class="wallet-opt-logo" style="background:rgba(34, 211, 238, 0.15); border:1px solid rgba(34, 211, 238, 0.3); font-size:20px">🔐</div>
+          <div style="flex:1">
+            <div class="wallet-opt-name" style="display:flex; align-items:center; gap:8px; font-weight:700">
+              Face ID / Touch ID
+              <span class="badge badge-green" style="font-size:10px">Connected</span>
+              <span class="badge badge-teal" style="font-size:10px">Device Preview</span>
+            </div>
+            <div class="wallet-opt-sub" style="font-family:'JetBrains Mono', monospace; font-size:11px; color:var(--green)">
+              ${_truncate(_addr)}
+            </div>
+          </div>
+          <button class="btn btn-sm btn-ghost" style="color:var(--red); border-color:rgba(239,68,68,0.25); background:rgba(239,68,68,0.05); font-weight:700; pointer-events: auto;" onclick="event.stopPropagation(); WalletManager.disconnect();">🔌 Disconnect</button>
+        `;
+        if (!connectedCard) container.prepend(passkeyCard);
+      } else if (_connecting === 'passkey') {
+        passkeyCard.innerHTML = `
+          <div class="wallet-opt-logo" style="background:rgba(34, 211, 238, 0.15); border:1px solid rgba(34, 211, 238, 0.3); font-size:20px">🔐</div>
+          <div style="flex:1">
+            <div class="wallet-opt-name">Face ID / Touch ID</div>
+            <div class="wallet-opt-sub">Authenticating via WebAuthn...</div>
+          </div>
+          <div class="wallet-opt-status"><div class="wm-spinner"></div></div>
+        `;
+        container.appendChild(passkeyCard);
+      } else {
+        passkeyCard.onclick = () => WalletManager.connectPasskey();
+        passkeyCard.innerHTML = `
+          <div class="wallet-opt-logo" style="background:rgba(34, 211, 238, 0.15); border:1px solid rgba(34, 211, 238, 0.3); font-size:20px">🔐</div>
+          <div style="flex:1">
+            <div class="wallet-opt-name" style="display:flex; align-items:center; gap:8px">
+              Face ID / Touch ID
+              <span class="badge badge-teal" style="font-size:10px">Passkey Preview</span>
+            </div>
+            <div class="wallet-opt-sub">Local WebAuthn read-only preview account</div>
+          </div>
+          <div class="wallet-opt-status"><span class="badge badge-purple">Preview</span></div>
+        `;
+        container.appendChild(passkeyCard);
+      }
+    }
 
     // 3. Show warning if no provider or running on file:// protocol
     const warnEl = document.getElementById('wmNoWalletWarn');
@@ -522,7 +522,22 @@ const WalletManager = (() => {
       return true;
     }
 
-    console.log(`[ArcLance Web3] Switching to Arc Testnet unconditionally via wallet_addEthereumChain...`);
+    console.log(`[ArcLance Web3] Switching to Arc Testnet via wallet_switchEthereumChain (with wallet_addEthereumChain fallback)...`);
+    try {
+      await provider.request({
+        method: 'wallet_switchEthereumChain',
+        params: [{ chainId: ARC.chainIdHex }]
+      });
+      await new Promise(r => setTimeout(r, 350));
+      const switchedId = await provider.request({ method: 'eth_chainId' }).catch(() => null);
+      if (isArc(switchedId)) return true;
+    } catch (switchErr) {
+      const code = switchErr?.code;
+      if (code === 4001) {
+        console.warn(`[ArcLance Web3] User rejected network switch.`);
+        return false;
+      }
+    }
     try {
       await provider.request({
         method: "wallet_addEthereumChain",
@@ -608,8 +623,7 @@ const WalletManager = (() => {
         const signMsg = 'Sign in to ArcLance. This does not cost gas.';
         const hexMsg = '0x' + Array.from(new TextEncoder().encode(signMsg)).map(b => b.toString(16).padStart(2, '0')).join('');
         try {
-          const sig = await provider.request({ method: 'personal_sign', params: [hexMsg, nextAddr] });
-          if (!sig) throw new Error('Signature failed. Wallet not connected.');
+          await provider.request({ method: 'personal_sign', params: [hexMsg, nextAddr] });
         } catch (signErr) {
           const rejectMsg = signErr?.code === 4001
             ? 'Signature rejected. Wallet not connected.'
@@ -624,8 +638,18 @@ const WalletManager = (() => {
       _walletKey = walletKey;
       _activeProvider = provider;
 
-      // Listen for account and network changes on active provider
+      try {
+        sessionStorage.setItem('arclance_session_wallet_key', walletKey);
+        sessionStorage.setItem('arclance_session_wallet_name', walletName);
+      } catch (_) {}
+
+      // Listen for account and network changes on active provider (note: EIP-1193 'disconnect' means RPC transport drop during chain switches, NOT user account revocation)
       if (provider.on) {
+        if (provider.removeListener) {
+          provider.removeListener('accountsChanged', handleAccountsChanged);
+          provider.removeListener('chainChanged', handleChainChanged);
+          provider.removeListener('disconnect', handleDisconnect);
+        }
         provider.on('accountsChanged', handleAccountsChanged);
         provider.on('chainChanged', handleChainChanged);
         provider.on('disconnect', handleDisconnect);
@@ -714,9 +738,23 @@ const WalletManager = (() => {
     }
   }
 
-  function handleAccountsChanged(accs) {
+  async function handleAccountsChanged(accs) {
     console.log(`[ArcLance Web3] Accounts changed:`, accs);
     if (!accs?.length) {
+      // MetaMask sometimes emits a transient empty accountsChanged during network switch; double-check eth_accounts before disconnecting
+      if (_activeProvider && typeof _activeProvider.request === 'function') {
+        try {
+          await new Promise(r => setTimeout(r, 350));
+          const recheck = await _activeProvider.request({ method: 'eth_accounts' }).catch(() => null);
+          if (Array.isArray(recheck) && recheck.length > 0) {
+            _addr = recheck[0];
+            _updateBtn();
+            WalletState.loadFromChain(_addr);
+            renderWalletOptions();
+            return;
+          }
+        } catch (_) {}
+      }
       disconnect();
     } else {
       _addr = accs[0];
@@ -741,8 +779,22 @@ const WalletManager = (() => {
     }
   }
 
-  function handleDisconnect() {
-    console.log(`[ArcLance Web3] Disconnected from provider`);
+  async function handleDisconnect(err) {
+    // Per EIP-1193, 'disconnect' fires when the provider's RPC socket to the current chain drops (e.g., while switching networks or RPC hiccup).
+    // Only disconnect the user session if eth_accounts is actually empty (user revoked permissions or locked wallet).
+    console.log(`[ArcLance Web3] Provider RPC disconnect event:`, err);
+    if (_activeProvider && typeof _activeProvider.request === 'function') {
+      try {
+        await new Promise(r => setTimeout(r, 400));
+        const accs = await _activeProvider.request({ method: 'eth_accounts' }).catch(() => null);
+        if (Array.isArray(accs) && accs.length > 0) {
+          console.log(`[ArcLance Web3] Wallet still authorized (${accs[0]}) after RPC disconnect event; keeping session connected.`);
+          _addr = accs[0];
+          WalletState.loadFromChain(_addr);
+          return;
+        }
+      } catch (_) {}
+    }
     disconnect();
   }
 
@@ -753,6 +805,11 @@ const WalletManager = (() => {
       _activeProvider.removeListener('chainChanged', handleChainChanged);
       _activeProvider.removeListener('disconnect', handleDisconnect);
     }
+
+    try {
+      sessionStorage.removeItem('arclance_session_wallet_key');
+      sessionStorage.removeItem('arclance_session_wallet_name');
+    } catch (_) {}
 
     _addr = null;
     _walletName = null;
@@ -908,6 +965,22 @@ const WalletManager = (() => {
     _addr = null; _walletName = null; _walletKey = null; _activeProvider = null;
     _updateBtn();
     renderWalletOptions();
+
+    // Silent session restore across Vite HMR / page reload in the same tab (uses eth_accounts only — never opens a popup)
+    setTimeout(async () => {
+      try {
+        if (_addr || _connecting) return;
+        const savedKey = sessionStorage.getItem('arclance_session_wallet_key');
+        const savedName = sessionStorage.getItem('arclance_session_wallet_name');
+        if (!savedKey || savedKey === 'passkey') return;
+        const prov = _providerFor(savedKey) || window.__eip6963_announcements?.get(savedKey)?.provider;
+        if (!prov || typeof prov.request !== 'function') return;
+        const accs = await prov.request({ method: 'eth_accounts' }).catch(() => null);
+        if (Array.isArray(accs) && accs.length > 0 && !_addr && !_connecting) {
+          await _connectWithProvider(savedName || 'MetaMask', prov, savedKey, true);
+        }
+      } catch (_) {}
+    }, 250);
   }
 
   // Feature 15: Passkey Wallet Login (Circle Modular Wallets - ERC-4337 + WebAuthn)

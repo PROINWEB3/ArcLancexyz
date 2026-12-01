@@ -15,6 +15,7 @@ export interface AkSwapRequest {
   /** Normalised amount string such as "1.00" (see normalizeAmountIn). */
   amount: string
   slippageBps?: number
+  config?: { slippageBps?: number; allowanceStrategy?: 'permit' | 'approve'; batchTransactions?: boolean }
 }
 
 interface KitBundle {
@@ -36,13 +37,13 @@ async function load(provider: Eip1193Provider): Promise<KitBundle> {
   return bundle
 }
 
-function params(b: KitBundle, r: AkSwapRequest): never {
+function params(b: KitBundle, r: AkSwapRequest, extraConfig?: Record<string, unknown>): never {
   return {
     from: { adapter: b.adapter, chain: AK_CHAIN },
     tokenIn: sdkSymbol(r.tokenIn),
     tokenOut: sdkSymbol(r.tokenOut),
     amountIn: r.amount,
-    config: { slippageBps: r.slippageBps ?? AK_DEFAULT_SLIPPAGE_BPS },
+    config: { slippageBps: r.slippageBps ?? AK_DEFAULT_SLIPPAGE_BPS, ...(extraConfig || {}) },
   } as never
 }
 
@@ -55,5 +56,14 @@ export async function estimateWithAppKit(provider: Eip1193Provider, r: AkSwapReq
 /** Runs the swap: the wallet is asked to sign (permit or approve) and to send the swap transaction. */
 export async function swapWithAppKit(provider: Eip1193Provider, r: AkSwapRequest): Promise<AkResult> {
   const b = await load(provider)
-  return summarizeResult(await b.kit.swap(params(b, r)))
+  try {
+    return summarizeResult(await b.kit.swap(params(b, r, { batchTransactions: false })))
+  } catch (err) {
+    const msg = err && typeof err === 'object' && 'message' in err ? String((err as { message?: unknown }).message) : ''
+    // If EIP-2612 permit signing failed or was not accepted by the browser wallet, retry once with sequential on-chain ERC-20 approval
+    if (/permit/i.test(msg) && !/user rejected|rejected the request|user denied/i.test(msg)) {
+      return summarizeResult(await b.kit.swap(params(b, r, { allowanceStrategy: 'approve', batchTransactions: false })))
+    }
+    throw err
+  }
 }

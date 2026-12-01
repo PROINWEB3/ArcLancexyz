@@ -24,7 +24,7 @@ export function bindMenu(buttonId, menuId) {
   document.addEventListener('click', () => { menu.style.display = 'none'; });
 }
 
-export const menuBoxStyle = 'display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:30;background:var(--bg2);border:1px solid var(--border2);border-radius:14px;padding:6px;min-width:230px;max-height:320px;overflow-y:auto;box-shadow:0 10px 30px rgba(0,0,0,0.5)';
+export const menuBoxStyle = 'display:none;position:absolute;left:0;top:calc(100% + 6px);z-index:260;background:#FFFFFF;border:1px solid var(--border);border-radius:14px;padding:6px;min-width:230px;max-height:320px;overflow-y:auto;box-shadow:var(--shadow-lg)';
 export const menuItemStyle = 'display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;color:var(--text)';
 
 export function statusBadge(kind, text) {

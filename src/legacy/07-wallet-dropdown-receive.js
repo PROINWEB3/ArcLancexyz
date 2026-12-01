@@ -67,7 +67,7 @@ function generateQR() {
     display.style.display = 'block';
   }
   
-  if (copyBtn) copyBtn.style.display = 'block';
+  if (copyBtn) copyBtn.style.display = 'flex';
 }
 
 function copyAddress() {

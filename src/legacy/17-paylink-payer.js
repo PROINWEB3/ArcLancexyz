@@ -313,35 +313,40 @@ async function executePayLinkPayment() {
     if (token === 'USDC') {
       txHash = await TxManager._sendNativeTx(provider, recipient, amount);
     } else {
-      const contract = TOKEN_CONTRACTS[token];
+      const contract = ARC.tokens[token];
       if (!contract) throw new Error(`Unsupported token: ${token}`);
       txHash = await TxManager._sendTokenTx(provider, contract, recipient, amount);
     }
-    
+
     if (btn && cnt) { cnt.innerHTML = '<div class="spinner"></div> Submitting...'; }
     let recorded = false, reverted = false;
     const markFailed = () => { const row = WalletState.getTxHistory().find((t) => t.hash === txHash); if (row) row.status = 'failed'; WalletState.save(); UISync.refreshHistory(); };
-    trackTxToast(txHash, `Payment to ${shortRecipient}`, { receipt: { amount, token, sender: WalletState.getAddr(), recipient }, onRetry: () => openPayLinkPayerView(recipient, amount, currentPayLinkService), onFail: () => { reverted = true; if (recorded) markFailed(); } });
+    trackTxToast(txHash, `Payment to ${shortRecipient}`, { receipt: { amount, token, sender: WalletState.getAddr(), recipient, label: currentPayLinkService }, onRetry: () => openPayLinkPayerView(recipient, amount, currentPayLinkService), onFail: () => { reverted = true; if (recorded) markFailed(); } });
     await new Promise(r => setTimeout(r, 700));
-    
+
     if (btn && cnt) { cnt.innerHTML = '<div class="spinner"></div> Confirming...'; }
     await new Promise(r => setTimeout(r, 2000));
-    
+
     if (btn && cnt) { cnt.innerHTML = '✓ SUCCESS'; }
-    
+
     // Deduct and add history row
     WalletState.addTx({
       type: 'send',
       label: `Paid ${shortRecipient} for ${currentPayLinkService}`,
       display: `-${amount} ${token}`,
+      amount,
+      token,
       hash: txHash,
       to: recipient,
       status: 'confirmed'
     });
-    
+
     recorded = true; if (reverted) markFailed();
-    WalletState.triggerChainSync();
-    setTimeout(closePayLinkPayerView, 2000);
+    WalletState.triggerChainSync(txHash);
+    setTimeout(() => {
+      closePayLinkPayerView();
+      if (btn && cnt) { btn.disabled = false; cnt.textContent = base; }
+    }, 2000);
   } catch (err) {
     failToast('Payment', err, () => openPayLinkPayerView(recipient, amount, currentPayLinkService));
     if (btn && cnt) { btn.disabled = false; cnt.textContent = base; }

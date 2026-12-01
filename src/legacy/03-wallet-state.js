@@ -146,7 +146,7 @@ const WalletState = (() => {
       UISync.refresh(); return;
     }
     const provider = (typeof WalletManager !== 'undefined' && WalletManager.getProvider)
-      ? WalletManager.getProvider() : window.ethereum;
+      ? WalletManager.getProvider() : null;
     _status = 'loading'; UISync.refresh();
     try {
       // Verify chain first: contracts on the wrong chain would read as empty
@@ -274,7 +274,7 @@ const WalletState = (() => {
     const addr = _addr;
     if (!addr) return;
     const provider = (typeof WalletManager !== 'undefined' && WalletManager.getProvider)
-      ? WalletManager.getProvider() : window.ethereum;
+      ? WalletManager.getProvider() : null;
     if (!provider) return;
     
     // Always trigger an immediate fetch in case the node is super fast

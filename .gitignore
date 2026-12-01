@@ -11,3 +11,5 @@ reference/
 *.log
 hardhat-cache
 hardhat-artifacts
+
+PROJECT_MAP.md

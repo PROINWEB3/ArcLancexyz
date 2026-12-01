@@ -25,49 +25,63 @@ const amountNum = () => { const n = normalizeAmountIn(ak.amount, AK_DECIMALS[ak.
 const keyNow = () => `${ak.tokenIn}>${ak.tokenOut}:${normalizeAmountIn(ak.amount, AK_DECIMALS[ak.tokenIn]) || ''}:${ak.slipBps}:${me() || ''}`;
 
 function menuHtml(side) {
-  return AK_TOKENS.map((t) => `<div data-ak-side="${side}" data-ak-tok="${t}" style="${menuItemStyle}" onmouseover="this.style.background='rgba(255,255,255,0.05)'" onmouseout="this.style.background=''">${tokIcon(t, 24)}<div style="display:flex;flex-direction:column;line-height:1.25"><span>${t}</span><span style="font-size:11px;font-weight:400;color:var(--text2)">${esc(NAMES[t])}</span></div></div>`).join('');
+  return AK_TOKENS.map((t) => `<div data-ak-side="${side}" data-ak-tok="${t}" style="${menuItemStyle}" onmouseover="this.style.background='var(--surface)'" onmouseout="this.style.background=''">${tokIcon(t, 24)}<div style="display:flex;flex-direction:column;line-height:1.25"><span>${t}</span><span style="font-size:11px;font-weight:400;color:var(--text2)">${esc(NAMES[t])}</span></div></div>`).join('');
 }
 
 export function mountAppKitSwap(container, ctx) {
   ak.ctx = ctx || {};
   container.innerHTML = `
-    <div class="card animate" style="background:linear-gradient(135deg,#0d1000,#111500);border-color:rgba(245,197,24,0.15)">
-      <div class="section-header"><div class="section-title">Swap</div><span class="badge badge-yellow">Arc Testnet</span></div>
+    <div class="card animate">
+      <div class="section-header" style="margin-bottom:16px">
+        <div>
+          <div class="section-title" style="font-size:20px">Swap Tokens</div>
+          <div style="font-size:13px;color:var(--text2)">Instant token conversion on Arc Testnet.</div>
+        </div>
+        <span class="badge badge-yellow">Arc Testnet</span>
+      </div>
+
       <div class="swap-box">
-        <div class="form-label">You pay</div>
-        <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+        <div class="form-label" style="margin-bottom:6px">You pay</div>
+        <div style="display:flex;align-items:center;gap:10px">
           <input class="swap-amount" id="ak-amount" placeholder="0.00" inputmode="decimal" autocomplete="off">
-          <div style="position:relative"><button type="button" class="token-pill-sel" id="ak-in-btn"></button><div id="ak-in-menu" style="${menuBoxStyle};left:auto;right:0;min-width:260px">${menuHtml('in')}</div></div>
+          <div style="position:relative"><button type="button" class="token-pill-sel" id="ak-in-btn"></button><div id="ak-in-menu" style="${menuBoxStyle};left:auto;right:0;min-width:250px">${menuHtml('in')}</div></div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:8px;flex-wrap:wrap">
-          <div style="font-size:12px;color:var(--text2)" id="ak-in-bal">Balance: —</div>
-          <div style="display:flex;gap:6px">${[25, 50, 75, 100].map((p) => `<button type="button" class="pct-btn" data-ak-pct="${p}">${p === 100 ? 'MAX' : p + '%'}</button>`).join('')}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);gap:8px;flex-wrap:wrap">
+          <div style="font-size:12px;color:var(--text2);font-weight:600" id="ak-in-bal">Balance: —</div>
+          <div style="display:flex;gap:6px">${[25, 50, 75, 100].map((p) => `<button type="button" class="pct-btn${p === 100 ? ' pct-btn-max' : ''}" data-ak-pct="${p}">${p === 100 ? 'MAX' : p + '%'}</button>`).join('')}</div>
         </div>
       </div>
-      <div style="text-align:center;padding:12px 0"><button type="button" class="swap-arrow-btn" id="ak-flip" aria-label="Switch tokens">⇅</button></div>
+
+      <div style="display:flex;justify-content:center;margin:-12px 0;position:relative;z-index:2">
+        <button type="button" class="swap-arrow-btn" id="ak-flip" aria-label="Switch tokens">⇅</button>
+      </div>
+
       <div class="swap-box">
-        <div class="form-label">You receive (estimate)</div>
-        <div style="display:flex;align-items:center;gap:10px;margin-top:8px">
+        <div class="form-label" style="margin-bottom:6px">You receive (estimate)</div>
+        <div style="display:flex;align-items:center;gap:10px">
           <input class="swap-amount" id="ak-out" placeholder="0.00" readonly>
-          <div style="position:relative"><button type="button" class="token-pill-sel" id="ak-out-btn"></button><div id="ak-out-menu" style="${menuBoxStyle};left:auto;right:0;min-width:260px">${menuHtml('out')}</div></div>
+          <div style="position:relative"><button type="button" class="token-pill-sel" id="ak-out-btn"></button><div id="ak-out-menu" style="${menuBoxStyle};left:auto;right:0;min-width:250px">${menuHtml('out')}</div></div>
         </div>
-        <div style="font-size:12px;color:var(--text2);margin-top:8px" id="ak-out-bal">Balance: —</div>
+        <div style="font-size:12px;color:var(--text2);font-weight:600;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)" id="ak-out-bal">Balance: —</div>
       </div>
-      <div style="margin-top:16px">
-        <div class="form-label" style="margin-bottom:0">Maximum slippage</div>
-        <div class="slip-btns" style="margin-top:8px">${AK_SLIPPAGE_PRESETS.map((b) => `<button type="button" class="slip-btn" data-ak-slip="${b}">${b / 100}%</button>`).join('')}</div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;flex-wrap:wrap">
+        <span class="form-label" style="margin:0">Max slippage</span>
+        <div class="slip-btns">${AK_SLIPPAGE_PRESETS.map((b) => `<button type="button" class="slip-btn" data-ak-slip="${b}">${b / 100}%</button>`).join('')}</div>
       </div>
-      <div class="info-box" style="margin-top:16px">
+
+      <div class="info-box" style="margin-top:14px">
         <div class="info-row"><span class="k">Estimated rate</span><span class="v" id="ak-rate">—</span></div>
         <div class="info-row"><span class="k">Minimum received</span><span class="v yellow" id="ak-min">—</span></div>
         <div class="info-row"><span class="k">Provider fee</span><span class="v" id="ak-fee-provider">—</span></div>
         <div class="info-row"><span class="k">Network fee (gas, paid in USDC)</span><span class="v" id="ak-fee-gas">—</span></div>
         <div class="info-row"><span class="k">Route</span><span class="v" id="ak-route">—</span></div>
       </div>
-      <div style="font-size:11px;color:var(--text2);margin-top:8px;line-height:1.6">Swaps run through Circle App Kit and are routed by a swap provider (a third-party aggregator such as LiFi, or Circle). The provider can change by route and its terms apply. Testnet pools can be unbalanced, so estimates may not match market prices. Your wallet asks you to sign and confirm.</div>
-      <div id="ak-notice" style="display:none;margin-top:12px;padding:12px 14px;border-radius:12px;font-size:12px;line-height:1.6"></div>
-      <div id="ak-run" style="margin-top:14px"></div>
+
+      <div id="ak-notice" style="display:none;margin-top:12px;padding:12px 14px;border-radius:12px;font-size:12.5px;line-height:1.5"></div>
+      <div id="ak-run" style="margin-top:12px"></div>
       <button type="button" class="tx-btn tx-btn-yellow" id="ak-btn" style="margin-top:14px"><span id="ak-btn-content">Connect Wallet</span></button>
+      <div style="font-size:11.5px;color:var(--text3);margin-top:12px;line-height:1.5">Swaps run through Circle App Kit and are routed by a swap provider (such as LiFi or Circle). Testnet pools can be unbalanced, so estimates may not match market prices.</div>
     </div>`;
 
   bindMenu('ak-in-btn', 'ak-in-menu');
@@ -249,6 +263,15 @@ async function doSwap() {
       text: state === 'confirmed' ? `Swapped ${amount} ${ak.tokenIn} for about ${out} ${ak.tokenOut}.` : state === 'pending' ? 'The swap was submitted and is still pending.' : 'The swap did not complete.',
     };
     saveSwapRecord(wallet, { id: res.txHash || `ak-${Date.now()}`, tokenIn: ak.tokenIn, tokenOut: ak.tokenOut, amountIn: amount, amountOut: out, status: state, stage: 'done', settlementTx: res.txHash || undefined, route: 'appkit', timestamp: Date.now() });
+    WalletState.addTx({
+      type: 'swap',
+      label: `Swapped ${amount} ${ak.tokenIn} → ${out} ${ak.tokenOut}`,
+      display: `-${amount} ${ak.tokenIn}`,
+      amount,
+      token: ak.tokenIn,
+      hash: res.txHash || undefined,
+      status: state
+    });
     if (ak.ctx.renderHistory) ak.ctx.renderHistory();
     if (res.txHash && typeof showToast === 'function') showToast(`Swap ${state}`, { url: arcAltTxUrl(res.txHash), label: 'View on Arcscan' });
     ak.amount = ''; $('ak-amount').value = ''; ak.est = null; ak.estKey = '';

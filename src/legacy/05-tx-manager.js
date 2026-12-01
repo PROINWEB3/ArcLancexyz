@@ -234,7 +234,8 @@ const TxManager = (() => {
   const kit = {
     // ── SEND — raw ERC-20 transfer via EIP-1193 provider ──
     send: async ({ from, to, amount, token }) => {
-      const provider = WalletManager.getProvider() || window.ethereum;
+      const provider = WalletManager.getProvider();
+      if (!provider) throw new Error('Connect a real EVM wallet (e.g. MetaMask, Rabby, OKX) to sign and send transactions.');
       const contract = TOKEN_CONTRACTS[token] || token;
       if (!contract) throw new Error(`Unsupported token: ${token}`);
       return await _sendTokenTx(provider, contract, to, parseFloat(amount));
@@ -356,21 +357,28 @@ const TxManager = (() => {
       showToast('Generating invoice…');
       await delay(800);
       _setState('invBtn','invBtnContent','confirmed',base);
+      const clientEmail = document.getElementById('inv-client-email')?.value?.trim() || '';
+      const notes = document.getElementById('inv-notes')?.value?.trim() || '';
       WalletState.addInvoice({
         client,
+        clientEmail,
         yourName,
+        username: typedUsername,
         number,
         amount,
         status,
         due,
         desc,
+        notes,
         walletAddr: addr,
         isEscrow: isEscrow,
         escrowStatus: isEscrow ? 'Escrow tag (local)' : null,
-        sig: sig.slice(0,12)+'…'
+        sig: (sig && typeof sig === 'string') ? sig.slice(0,12)+'…' : ''
       });
       showToast(`Invoice ${number} created!${isEscrow ? ' (Escrow tag, local only)' : ''}`);
-      ['inv-client','inv-your-name','inv-number','inv-amount','inv-desc'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+      ['inv-client','inv-client-email','inv-your-name','inv-number','inv-amount','inv-desc','inv-notes'].forEach(id => { const el=document.getElementById(id); if(el) el.value=''; });
+      if (typeof updateInvLocalCurrency === 'function') updateInvLocalCurrency();
+      if (typeof updatePayLinkPreview === 'function') updatePayLinkPreview();
     } catch(e) {
       _setState('invBtn','invBtnContent','failed',base);
       showToast('' + errMsg(e));
@@ -382,7 +390,7 @@ const TxManager = (() => {
     const bg = document.getElementById('escrowToggleBg');
     const dot = document.getElementById('escrowToggleDot');
     if (notice) notice.style.display = checked ? 'block' : 'none';
-    if (bg) bg.style.backgroundColor = checked ? 'var(--yellow)' : '#2a2f45';
+    if (bg) bg.style.backgroundColor = checked ? 'var(--yellow)' : '#D5D9E0';
     if (dot) dot.style.left = checked ? '23px' : '3px';
   }
   window.toggleEscrowNotice = toggleEscrowNotice;
