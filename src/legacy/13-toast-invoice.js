@@ -128,7 +128,7 @@ function updatePayLinkPreview() {
   if (!isRegistryConfigured()) {
     // Demo fallback when VITE_USERNAME_REGISTRY_ADDRESS is empty:
     // The link pays the wallet address (it opens on any device). The username is only a display label (?u=).
-    const link = buildPayLink(address, amt, inv, typed);
+    const link = buildPayLink(address, amt, inv, typed, inv);
     if (el) el.textContent = link;
     return;
   }
@@ -141,7 +141,7 @@ function updatePayLinkPreview() {
   if (!rawTyped) {
     if (resolveEl) { resolveEl.style.display = 'none'; resolveEl.textContent = ''; }
     if (invBtn && !invBtn.classList.contains('loading')) invBtn.disabled = false;
-    const link = buildPayLink(address, amt, inv);
+    const link = buildPayLink(address, amt, inv, '', inv);
     if (el) el.textContent = link;
     return;
   }
@@ -162,7 +162,7 @@ function updatePayLinkPreview() {
         resolveEl.style.color = 'var(--green)';
         resolveEl.textContent = `✓ @${res.name} (${res.shortAddress})`;
       }
-      if (el) el.textContent = buildPayLink(res.name, amt, inv);
+      if (el) el.textContent = buildPayLink(res.name, amt, inv, '', inv);
       const addrInput = document.getElementById('inv-addr');
       if (addrInput && !addrInput.value) addrInput.value = res.address;
       if (invBtn && !invBtn.classList.contains('loading')) invBtn.disabled = false;

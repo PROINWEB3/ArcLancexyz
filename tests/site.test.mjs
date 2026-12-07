@@ -102,11 +102,11 @@ test('one pay link format: https://arclance.xyz/pay/<username-or-address>/<amoun
   assert.equal(buildPayLink(ME, 10, 'x', 'a b!'), `https://arclance.xyz/pay/${ME}/10/x`, 'an invalid label is dropped');
   assert.equal(buildPayLink('ali'), 'https://arclance.xyz/pay/ali');
   const p = parsePayPath(`/pay/${ME}/25/Logo-design`, '');
-  assert.deepEqual(p, { target: ME, amount: 25, label: 'Logo design', name: '' });
+  assert.deepEqual(p, { target: ME, amount: 25, amountText: '25', invoice: null, label: 'Logo design', name: '' });
   assert.equal(parsePayPath(`/pay/${ME}/25/Logo-design`, '', '?u=Ali-Hassan').name, 'ali-hassan');
   assert.equal(parsePayPath(`/pay/${ME}/25/x`, '', '?u=<script>').name, '', 'a bad label is ignored');
   assert.equal(parsePayPath('/', ''), null);
-  assert.deepEqual(parsePayPath('/', `#/pay/${ME}/5/x`), { target: ME, amount: 5, label: 'x', name: '' }, 'older #/pay links still open');
+  assert.deepEqual(parsePayPath('/', `#/pay/${ME}/5/x`), { target: ME, amount: 5, amountText: '5', invoice: null, label: 'x', name: '' }, 'older #/pay links still open');
   for (const f of ['13-toast-invoice', '14-paylink-stats', '16-rates-username', '18-receipts-recurring']) {
     const src = fs.readFileSync(path.join(ROOT, 'src/legacy', f + '.js'), 'utf8');
     assert.ok(!/arclance\.io|arclance\/pay|location\.origin \+ '\/pay/.test(src), `${f} uses an old pay link format`);
@@ -309,7 +309,7 @@ test('invoice escrow note; pay link text uses the one format', async () => {
   assert.match(t.text('#main-pay-link-display'), /^https:\/\/arclance\.xyz\/pay\//);
   t.D.getElementById('inv-username').value = 'ali hassan'; t.D.getElementById('inv-amount').value = '10'; t.D.getElementById('inv-number').value = 'INV-7'; t.D.getElementById('inv-addr').value = OTHER;
   t.W.updatePayLinkPreview();
-  assert.equal(t.text('#inv-link-text'), `https://arclance.xyz/pay/${OTHER}/10/INV-7?u=ali-hassan`);
+  assert.equal(t.text('#inv-link-text'), `https://arclance.xyz/pay/${OTHER}/10/INV-7?u=ali-hassan&inv=INV-7`);
 });
 
 test('opening a /pay/<address>/<amount>/<label> URL shows the payment view', async () => {
@@ -419,6 +419,7 @@ function watchToasts(t) {
 }
 
 async function addInvoice(t) {
+  t.W.ALInvoicePayDisabled = true; // these tests cover the plain-transfer fallback; the contract path has its own test below
   t.W.WalletState.addInvoice({ number: 'INV-7', client: 'Acme', desc: 'Logo', amount: '25', status: 'pending', walletAddr: OTHER });
 }
 
@@ -438,6 +439,20 @@ test('invoice payment: pending, then confirmed with Arcscan link and receipt', a
   assert.match(t.D.querySelector('#toast-container a').href, /^https:\/\/testnet\.arcscan\.app\/tx\/0x/);
   t.D.querySelector('#toast-container [data-toast-action]').click();
   assert.equal(t.text('#rec-amount'), '25 USDC'); assert.equal(t.D.getElementById('rec-to').title, OTHER);
+});
+
+test('invoice payment through the invoice contract: exact approval, then one payment', async () => {
+  const t = await mount();
+  await t.connect();
+  t.W.WalletState.addInvoice({ number: 'INV-8', client: 'Acme', desc: 'Logo', amount: '25', status: 'pending', walletAddr: OTHER });
+  const p = t.W.TxManager.payInvoice(0);
+  await confirmPay(t);
+  assert.ok(await t.until(() => t.chain.sent.length === 2, 8000), 'two transactions: approve, then pay');
+  await p;
+  assert.equal(t.chain.sent[0].to.toLowerCase(), USDC.toLowerCase());
+  assert.ok(t.chain.sent[0].data.startsWith('0x095ea7b3'), 'first is an approve');
+  assert.equal(t.chain.sent[1].to.toLowerCase(), '0xc449aa97457daeb15f2b34c73657b55dbf248342');
+  assert.ok(t.chain.sent[1].data.startsWith('0x'), 'second is the payment to the invoice contract');
 });
 
 test('invoice payment: a reverted transaction shows a short reason and Retry', async () => {
@@ -687,9 +702,9 @@ test('invoice and username links pay the wallet address; the username is only a 
   t.D.getElementById('inv-username').value = 'Ali';
   t.D.getElementById('inv-amount').value = '25'; t.D.getElementById('inv-number').value = 'INV-9'; t.D.getElementById('inv-addr').value = '';
   t.W.updatePayLinkPreview();
-  assert.equal(t.text('#inv-link-text'), `https://arclance.xyz/pay/${ME}/25/INV-9?u=ali`, 'the connected wallet address is the default');
+  assert.equal(t.text('#inv-link-text'), `https://arclance.xyz/pay/${ME}/25/INV-9?u=ali&inv=INV-9`, 'the connected wallet address is the default');
   t.D.getElementById('inv-addr').value = OTHER; t.W.updatePayLinkPreview();
-  assert.equal(t.text('#inv-link-text'), `https://arclance.xyz/pay/${OTHER}/25/INV-9?u=ali`, 'a typed address wins');
+  assert.equal(t.text('#inv-link-text'), `https://arclance.xyz/pay/${OTHER}/25/INV-9?u=ali&inv=INV-9`, 'a typed address wins');
   await sleep(200); // the link follows the connected wallet by itself
   assert.equal(t.text('#shareablePayLink'), `https://arclance.xyz/pay/${ME}?u=ali`);
 });
