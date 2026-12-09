@@ -15,6 +15,7 @@ export const TEXT_PATCHES = [
   ['charges 2–3% fees and requires lengthy KYC verification', 'has fees (approximate, varies by region and plan) and its KYC can be slow'],
   ['take 3–5 days and cost $25–$45 per transaction', 'are often slow and carry bank fees (approximate, varies by bank and route)'],
   ['1 USDC = $1.00 USD always.', 'USDC is designed to track $1 USD.'],
+  ['Mainnet is planned for a future release.', 'Arc Mainnet is live, but ArcLance has not moved to it yet. It runs on Arc Testnet only.'],
   ['Platform fee (ArcLance cut)', 'ArcLance platform fee'],
   // ── Bridge time: no number we cannot verify ──
   ['~15 min', 'Varies by route'],

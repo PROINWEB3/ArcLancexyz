@@ -182,7 +182,7 @@ window.checkDueRecurringPayments = function() {
 
 // 1. Mark Paid / Remind Helpers
 window.shareInvoiceReminder = function(client, number, amount, walletAddr) {
-  const payLink = buildPayLink(walletAddr || '', amount, number);
+  const payLink = buildPayLink(walletAddr || '', amount, number, '', number);
   const msg = `Hi ${client}, friendly reminder that invoice ${number} for ${amount} USDC is due. Pay here: ${payLink}`;
   if (navigator.clipboard) {
     navigator.clipboard.writeText(msg).then(() => showToast('Reminder copied to clipboard!')).catch(() => showToast('Copy failed'));

@@ -339,6 +339,11 @@ const UISync = (() => {
       } else {
         badgeHtml = `<span class="badge badge-yellow">${status}</span>`;
       }
+      if (inv.paidOnchain) {
+        badgeHtml += ` <span class="badge badge-green" style="font-size:10px">Confirmed onchain</span>`;
+      } else if (inv.onchainState === 'in-escrow') {
+        badgeHtml = '<span class="badge badge-purple">In escrow</span>';
+      }
       if (inv.isEscrow) {
         badgeHtml += ` <span class="badge badge-purple" style="font-size:10px">${inv.escrowStatus || 'Escrow tag (local)'}</span>`;
       }
@@ -361,7 +366,7 @@ const UISync = (() => {
         <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
           ${canPay ? `<button class="btn btn-sm btn-primary" onclick="TxManager.payInvoice(${idx})" style="min-height:30px;padding:0 12px;font-size:11.5px">Pay</button>` : ''}
           ${showEscrowRelease ? `<button class="btn btn-sm btn-purple" onclick="releaseEscrowInvoice(${idx})" style="min-height:30px;padding:0 10px;font-size:11.5px">Release</button><button class="btn btn-sm btn-danger" onclick="disputeEscrowInvoice(${idx})" style="min-height:30px;padding:0 10px;font-size:11.5px">Dispute</button>` : ''}
-          ${(isPending || isOverdue) && !inv.isEscrow ? `<button class="btn btn-sm btn-ghost" onclick="WalletState.markInvoicePaid(${idx})" style="min-height:30px;padding:0 10px;font-size:11.5px;color:var(--green);border-color:rgba(22,163,74,0.28);background:var(--green-soft)">✓ Mark Paid</button>` : ''}
+          ${(isPending || isOverdue) && !inv.isEscrow ? `<button class="btn btn-sm btn-ghost" onclick="WalletState.markInvoicePaid(${idx})" title="Paid onchain invoices are marked automatically. Use this only for money you received another way." style="min-height:30px;padding:0 10px;font-size:11.5px;color:var(--green);border-color:rgba(22,163,74,0.28);background:var(--green-soft)">✓ Mark paid manually</button>` : ''}
           ${isPending || isOverdue ? `<button class="btn btn-sm btn-ghost" onclick="shareInvoiceReminder('${inv.client.replace(/'/g, "\\'")}', '${inv.number.replace(/'/g, "\\'")}', '${inv.amount}', '${inv.walletAddr || ''}')" style="min-height:30px;padding:0 10px;font-size:11.5px">Remind</button>` : ''}
           <button class="btn btn-sm btn-ghost" onclick="downloadSavedInvoicePDF(${idx})" style="min-height:30px;padding:0 10px;font-size:11.5px" title="Download Invoice PDF">PDF</button>
         </div>

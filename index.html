@@ -26,10 +26,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Home | ArcLance</title>
 <meta name="description" content="ArcLance is a payment page for freelancers who get paid in USDC or EURC on Arc. Send, receive, swap, bridge and invoice from your own wallet. Testnet build.">
-<link rel="canonical" href="https://arclance.xyz/">
+<link rel="canonical" href="https://www.arclance.xyz/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ArcLance">
-<meta property="og:url" content="https://arclance.xyz/">
+<meta property="og:url" content="https://www.arclance.xyz/">
 <meta property="og:title" content="ArcLance: get paid in USDC">
 <meta property="og:description" content="A payment page for freelancers who can't use PayPal or Payoneer. Send, receive, swap, bridge and invoice from your own wallet. Testnet build.">
 <meta name="twitter:card" content="summary">
@@ -881,6 +881,7 @@
             <button class="doc-nav-btn" onclick="showDoc('feat-receive',this)">Receive & QR Code</button>
             <button class="doc-nav-btn" onclick="showDoc('feat-invoice',this)">Invoices & PDF</button>
             <button class="doc-nav-btn" onclick="showDoc('feat-paylink',this)">Pay Link</button>
+            <button class="doc-nav-btn" onclick="showDoc('feat-escrow',this)">Escrow &amp; Profile</button>
             <button class="doc-nav-btn" onclick="showDoc('feat-swap',this)">Swap Tokens</button>
             <button class="doc-nav-btn" onclick="showDoc('feat-bridge',this)">Bridge Assets</button>
             <button class="doc-nav-btn" onclick="showDoc('feat-recurring',this)">Payment Reminders</button>
@@ -940,7 +941,7 @@
             </div>
 
             <div style="background:rgba(0,230,118,0.05);border:1px solid rgba(0,230,118,0.2);border-radius:12px;padding:16px 20px;font-size:13px;color:var(--text2);line-height:1.7">
-              <strong style="color:var(--green)">Currently on Testnet:</strong> ArcLance runs on Arc Testnet. All USDC used is test USDC with no real monetary value. This allows you to explore every feature safely before the mainnet launch.
+              <strong style="color:var(--green)">Currently on Testnet:</strong> ArcLance runs on Arc Testnet. All USDC used is test USDC with no real monetary value. This allows you to explore every feature safely. ArcLance has not moved to Arc Mainnet yet.
             </div>
           </div>
 
@@ -1174,13 +1175,28 @@
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
                 <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px">
                   <div style="font-size:13px;font-weight:700;margin-bottom:8px">Saving & Tracking</div>
-                  <div style="font-size:13px;color:var(--text2);line-height:1.8">Invoices are saved locally in your browser. Track status: <span style="color:var(--yellow)">Pending</span>, <span style="color:var(--green)">Paid</span>, <span style="color:var(--red)">Overdue</span>. Export all invoices as <strong style="color:var(--text)">CSV</strong> for accounting. Paid is not detected automatically. After you see the payment in your wallet, click Mark Paid.</div>
+                  <div style="font-size:13px;color:var(--text2);line-height:1.8">Invoices are saved locally in your browser. Track status: <span style="color:var(--yellow)">Pending</span>, <span style="color:var(--green)">Paid</span>, <span style="color:var(--red)">Overdue</span>. Export all invoices as <strong style="color:var(--text)">CSV</strong> for accounting. ArcLance checks the chain for invoices paid through their pay link and marks them Paid for you, when the payee, token, amount and invoice number all match. The payment must match exactly, partial payments are not accepted, and an invoice can be paid only once. If you were paid another way, use Mark paid manually.</div>
                 </div>
                 <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px">
                   <div style="font-size:13px;font-weight:700;margin-bottom:8px">Professional PDF</div>
                   <div style="font-size:13px;color:var(--text2);line-height:1.8">Click <strong style="color:var(--text)"><svg class="ui-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> DOWNLOAD PDF</strong> → opens a professional invoice HTML → click <strong style="color:var(--yellow)"><svg class="ui-i" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg> Print</strong> → "Save as PDF". Includes local currency amounts and your wallet address. If the description has several lines, each line is listed as an item and the amount is shown split equally across them. There is no tax field.</div>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- FEAT: ESCROW AND PROFILE -->
+          <div class="doc-section" id="doc-feat-escrow" style="display:none">
+            <div style="font-family:'Syne',sans-serif;font-size:28px;font-weight:800;margin-bottom:8px">Escrow &amp; Profile</div>
+            <div style="font-size:14px;color:var(--text2);margin-bottom:28px">Hold the money in a contract until the work is accepted, and build a public track record from finished jobs.</div>
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px"><div style="font-size:13px;font-weight:700;margin-bottom:8px">How an escrow job runs</div><div style="font-size:13px;color:var(--text2);line-height:1.8">The client deposits the full amount, split into up to 5 milestones. The freelancer marks a milestone delivered. The client then has <strong style="color:var(--text)">10 days</strong> to approve it or open a dispute. If the client does nothing in those 10 days, the freelancer can claim the payment. Once a milestone is marked delivered, the client cannot take the money back: a dispute is the only way to challenge it.</div></div>
+              <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px"><div style="font-size:13px;font-weight:700;margin-bottom:8px">If nothing is delivered</div><div style="font-size:13px;color:var(--text2);line-height:1.8">Each escrow has a delivery deadline set by the client (1 to 180 days). If a milestone is still not delivered after that, the client can take its money back.</div></div>
+              <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px"><div style="font-size:13px;font-weight:700;margin-bottom:8px">Disputes</div><div style="font-size:13px;color:var(--text2);line-height:1.8">A single arbiter address decides disputes, and it can never be the client or the freelancer of that job. If the arbiter does not decide within <strong style="color:var(--text)">30 days</strong>, anyone can settle the milestone 50/50. A client can therefore stall a dispute and still recover half if the arbiter is slow, so the arbiter is expected to answer promptly. This is a test deployment: the owner and the arbiter are the same test wallet, which is fine on testnet and not suitable for real money.</div></div>
+              <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px"><div style="font-size:13px;font-weight:700;margin-bottom:8px">Blocked addresses</div><div style="font-size:13px;color:var(--text2);line-height:1.8">If USDC or EURC cannot be sent to an address (for example the issuer blocked it), the payout is not lost. It is kept in the contract as a credit that the owner of that address can claim to a different address on the Escrow page.</div></div>
+              <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px"><div style="font-size:13px;font-weight:700;margin-bottom:8px">Invoices and escrow</div><div style="font-size:13px;color:var(--text2);line-height:1.8">Enter the invoice number when you create the escrow. When every milestone is released and the freelancer, token and total match the invoice, the invoice is marked Paid. Until then it shows In escrow. Anyone can deposit into an escrow that names your invoice number, so ArcLance only counts one that matches exactly.</div></div>
+              <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px"><div style="font-size:13px;font-weight:700;margin-bottom:8px">Freelancer profile (ERC-8004)</div><div style="font-size:13px;color:var(--text2);line-height:1.8">Create a free profile on the Escrow page (As Freelancer). It is an ERC-8004 agent on Arc Testnet. Give clients your profile number. When they enter it in a new escrow of 5 USDC or EURC or more, the finished job is added to your track record by the escrow contract itself, so you cannot post entries about yourself. The card shows jobs paid, the amount paid out and the number of different clients. Someone could still run jobs between two wallets they own, so look at the number of different clients.</div></div>
+              <div style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px"><div style="font-size:13px;font-weight:700;margin-bottom:8px">Paying without a wallet app</div><div style="font-size:13px;color:var(--text2);line-height:1.8">When the site has passkeys switched on, an invoice link also offers Pay without a wallet app: the client signs with a fingerprint or face, gas is paid for them, and the approval and the payment happen in one step. The passkey wallet still needs USDC; on the test network the faucet provides it. Card purchase uses Circle's sandbox on testnet.</div></div>
             </div>
           </div>
 

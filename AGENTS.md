@@ -56,3 +56,11 @@ bun run dev
 - Pay link format everywhere: https://arclance.xyz/pay/<username-or-address>/<amount>/<label> (src/legacy/lib-paylink.js). vercel.json rewrites /pay/* to the app.
 - Footer, GitHub, X and Arcscan links: src/config/site.ts. Docs "Last verified" date is in index.html.
 - Local-currency rates are never hard-coded: they load from open.er-api.com and show "Rate unavailable" when the fetch fails.
+
+## Invoice payments, escrow v2, reputation (added in feat/invoice-escrow-reputation)
+- ArcLanceInvoicePay 0xc449aa97457daeb15f2b34c73657b55dbf248342 (block 76090023). ArcLanceEscrowV2 0x957ad62cffe6038845a09506b18452320544950a (block 76090035). Owner and arbiter: 0xca56f8482b2b242427ce6e1fb0e8c5591baf06b1 (testnet only). ERC-8004 registries are read from `src/config/chain-config.ts`.
+- Invoices are marked Paid by `src/legacy/28-invoice-sync.js` using `src/lib/invoice-v2.ts` (invoice ID = hash of chain, contract, payee, token, amount, reference; exact one-time payment). `Mark paid manually` stays for money received another way.
+- Escrow page is `src/legacy/20-escrow.js` (V2 for new escrows, V1 still readable). Profile card is `src/legacy/20b-profile.js`.
+- Passkey checkout: `src/lib/passkey-wallet.ts` + `src/legacy/29-passkey-checkout.js`, hidden until `VITE_CLIENT_KEY` is set. Card purchase: `api/onramp.js` + `src/legacy/30-onramp.js`, hidden until `VITE_ONRAMP_ENABLED=true`. The Circle API key is server-only.
+- Reputation: only feedback posted by the escrow contract is counted. `getSummary` returns an average, so volume is average x count.
+

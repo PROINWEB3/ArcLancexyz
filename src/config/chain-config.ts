@@ -282,6 +282,37 @@ export const ESCROW_ADDRESS: string = readAddress('VITE_ESCROW_ADDRESS') || '0xa
 /** P2P (USDC to local currency) escrow contract on Arc Testnet. Defaults to the live Arc Testnet deployment. */
 export const P2P_ADDRESS: string = readAddress('VITE_P2P_ADDRESS') || '0xc1fe0448bfbdfaf1beace88f3a4b6275c2afcb4e'
 
+/**
+ * ArcLanceInvoicePay on Arc Testnet: exact one-time invoice payments. The app reads it to mark invoices Paid.
+ * Deployed in block 76090023 (tx 0x346d69c4b7d2b491da0fa81fc2b1127481d46e9055d91d6985220ac549d2926a).
+ */
+export const INVOICE_PAY_ADDRESS: string = readAddress('VITE_INVOICE_PAY_ADDRESS') || '0xc449aa97457daeb15f2b34c73657b55dbf248342'
+export const INVOICE_PAY_FROM_BLOCK = 76090023n
+
+/**
+ * ArcLanceEscrowV2 on Arc Testnet: milestone escrow with invoice references, a 10 day review window,
+ * pull-based payouts and ERC-8004 reputation. New escrows are created here; the older escrow above stays readable.
+ * Deployed in block 76090035 (tx 0x0f5d2682b45c554836efa52838d8f684e7167f83b8552fc9cacdf73881367553).
+ */
+export const ESCROW_V2_ADDRESS: string = readAddress('VITE_ESCROW_V2_ADDRESS') || '0x957ad62cffe6038845a09506b18452320544950a'
+export const ESCROW_V2_FROM_BLOCK = 76090035n
+
+/** ERC-8004 registries on Arc Testnet (docs.arc.io/arc/references/contract-addresses). */
+export const IDENTITY_REGISTRY_ADDRESS = '0x8004A818BFB912233c491871b3d84c89A494BD9e'
+export const REPUTATION_REGISTRY_ADDRESS = '0x8004B663056A597Dffe9eCcC1965A193B7388713'
+
+/**
+ * Optional Circle Client Key (VITE_CLIENT_KEY) for passkey wallets. Empty when not set: the passkey option stays hidden.
+ * The Client URL is fixed by Circle; the chain path /arcTestnet is added in code.
+ */
+export const CIRCLE_CLIENT_KEY: string = readEnv('VITE_CLIENT_KEY')
+export const CIRCLE_CLIENT_URL: string = readEnv('VITE_CLIENT_URL') || 'https://modular-sdk.circle.com/v1/rpc/w3s/buidl'
+export const PASSKEY_ENABLED: boolean = CIRCLE_CLIENT_KEY.length > 0
+
+/** Card purchase (Circle Onramp) is off unless VITE_ONRAMP_ENABLED=true and the server route has its keys. */
+export const ONRAMP_ENABLED: boolean = readEnv('VITE_ONRAMP_ENABLED') === 'true'
+export const ONRAMP_WIDGET_BASE_URL: string = readEnv('VITE_ONRAMP_WIDGET_BASE_URL')
+
 /** On-chain username registry contract on Arc Testnet. Empty until you set VITE_USERNAME_REGISTRY_ADDRESS. */
 export const USERNAME_REGISTRY_ADDRESS: string = readAddress('VITE_USERNAME_REGISTRY_ADDRESS')
 

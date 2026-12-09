@@ -22,6 +22,16 @@ function aiChatDev(): Plugin {
             res.end()
           })
       })
+      // Card purchase proxy: the Circle API key (CIRCLE_API_KEY) is read here on the server only
+      server.middlewares.use('/api/onramp', (req, res) => {
+        void server
+          .ssrLoadModule('/api/onramp.js')
+          .then((mod) => (mod.default as (a: unknown, b: unknown, c: unknown) => Promise<void>)(req, res, env))
+          .catch(() => {
+            res.statusCode = 500
+            res.end()
+          })
+      })
       server.middlewares.use('/api/chat', (req, res) => {
         void server.ssrLoadModule('/api/chat.js').then((mod) => (mod.default as (a: unknown, b: unknown, c: unknown) => Promise<void>)(req, res, env)).catch(() => {
           res.statusCode = 500

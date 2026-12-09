@@ -4,6 +4,8 @@ import { publish } from './publish.js';
 import { ARC, arcTxUrl } from '../config/chain-config';
 import { isRegistryConfigured, resolveNameOnChain, formatShortAddr } from './16-rates-username.js';
 import { onPayRecipientInput } from './17-paylink-payer.js';
+import { payInvoiceOnchain, invoicePayReady } from './lib-invoice-pay.js';
+import { termsFromInvoice } from '../lib/invoice-v2';
 /* ══════════════════════════════════════
    TX MANAGER (requires real wallet sig)
 ══════════════════════════════════════ */
@@ -442,6 +444,20 @@ const TxManager = (() => {
     }
     if (WalletState.getTokenBal('USDC', 'ARC') < amount + 0.12) { showToast(`Insufficient USDC. Need ${(amount+0.12).toFixed(2)} USDC`); return; }
     if (!(await confirmSendSummary({ token: 'USDC', amount, recipient }))) return;
+    // Exact payment through the invoice contract: the chain records it, so the invoice is marked Paid by itself.
+    const terms = invoicePayReady() ? termsFromInvoice({ ...inv, walletAddr: recipient }) : null;
+    if (terms) {
+      try {
+        const txHash = await payInvoiceOnchain(terms, `Invoice ${inv.number}`, (t) => showToast(t));
+        WalletState.addTx({ type:'send', label:`Invoice ${inv.number} payment`, display:`-${amount} USDC`, to: recipient, hash: txHash, amount, token: 'USDC', status:'confirmed' });
+        WalletState.triggerChainSync(txHash);
+        if (window.ALInvoiceSync) window.ALInvoiceSync.run();
+        showToast(`Invoice ${inv.number} paid onchain.`);
+      } catch (e) {
+        failToast(`Invoice ${inv.number} payment`, e, () => payInvoice(idx));
+      }
+      return;
+    }
     try {
       showToast('Sign invoice payment in your wallet…');
       const provider = WalletManager.getProvider(); if (!provider) throw new Error("No wallet connected");

@@ -3,6 +3,9 @@ import { publish } from './publish.js';
 import { parsePayPath } from './lib-paylink.js';
 import { ARC } from '../config/chain-config';
 import { isRegistryConfigured, resolveNameOnChain, formatShortAddr } from './16-rates-username.js';
+import { payInvoiceOnchain, invoicePayReady } from './lib-invoice-pay.js';
+import { invoiceRefOf, invoiceUnits } from '../lib/invoice-v2';
+import { errorMessage } from '../lib/evm';
 
 let sendResolveSeq = 0;
 
@@ -113,9 +116,14 @@ function updateSendLocalCurrency() {
 }
 
 // 7. Routing for Pay Link and invoice links: /pay/<name-or-address>/<amount>/<service>
+// An invoice-bound link (?inv=INV-001) pays through the invoice contract so the invoice is marked Paid onchain.
+let pendingRouteInvoice = null;
+let currentPayLinkInvoice = null;
+
 async function handleHashPaymentRouting() {
   const link = parsePayPath(window.location.pathname, window.location.hash, window.location.search);
   if (!link) return;
+  pendingRouteInvoice = link.invoice ? { ...link.invoice, amountText: link.amountText } : null;
 
   if (isRegistryConfigured()) {
     const isDirectAddress = /^0x[0-9a-fA-F]{40}$/.test(link.target);
@@ -198,6 +206,8 @@ let currentPayLinkService = '';
 let currentPayLinkBlocked = false;
 
 function openPayLinkPayerView(walletAddress, amount, service, displayName, meta = {}) {
+  currentPayLinkInvoice = invoicePayReady() ? pendingRouteInvoice : null;
+  pendingRouteInvoice = null;
   currentPayLinkBlocked = Boolean(meta && meta.blocked);
   currentPayLinkWalletAddress = currentPayLinkBlocked ? '' : walletAddress;
   currentPayLinkAmount = amount || 0;
@@ -221,8 +231,12 @@ function openPayLinkPayerView(walletAddress, amount, service, displayName, meta 
       userEl.style.color = 'var(--text)';
     }
   }
-  document.getElementById('pl-modal-amount').textContent = Number(amount || 0).toFixed(2) + ' USDC';
-  document.getElementById('pl-modal-service').textContent = 'for ' + (service || 'Freelance Services');
+  const invTok = currentPayLinkInvoice ? currentPayLinkInvoice.token : 'USDC';
+  document.getElementById('pl-modal-amount').textContent = Number(amount || 0).toFixed(2) + ' ' + invTok;
+  document.getElementById('pl-modal-service').textContent = currentPayLinkInvoice
+    ? `for invoice ${currentPayLinkInvoice.number}` : 'for ' + (service || 'Freelance Services');
+  const tokenSel = document.getElementById('pl-modal-token');
+  if (tokenSel) { if (currentPayLinkInvoice) tokenSel.value = invTok; tokenSel.disabled = Boolean(currentPayLinkInvoice); }
   
   // Before anything is signed: the full recipient address and the network, in plain sight.
   const addrEl = document.getElementById('pl-modal-addr');
@@ -277,6 +291,10 @@ function updatePayLinkModalActions() {
       <span id="plModalPayBtnContent">SEND PAYMENT ON ARC</span>
     </button>`;
   }
+  // Invoice links can also be paid with a passkey wallet (no wallet app), when the site has passkeys enabled.
+  if (window.ALPasskeyUI && currentPayLinkInvoice && currentPayLinkWalletAddress) {
+    window.ALPasskeyUI.render(container, { invoice: currentPayLinkInvoice, payee: currentPayLinkWalletAddress });
+  }
 }
 
 async function executePayLinkPayment() {
@@ -292,6 +310,30 @@ async function executePayLinkPayment() {
   const token = document.getElementById('pl-modal-token')?.value || 'USDC';
   const amount = currentPayLinkAmount;
   if (amount <= 0) { showToast('Invalid amount'); return; }
+
+  // Invoice-bound link: exact payment through ArcLanceInvoicePay. One payment per invoice, no partial payments.
+  if (currentPayLinkInvoice) {
+    const inv = currentPayLinkInvoice;
+    const units = invoiceUnits(inv.amountText);
+    if (units === null) { showToast('This invoice link has an amount that cannot be matched exactly. Ask for a new link.'); return; }
+    if (WalletState.getTokenBal(inv.token, 'ARC') < Number(inv.amountText)) { showToast(`Insufficient ${inv.token} (need ${inv.amountText})`); return; }
+    const btn0 = document.getElementById('plModalPayBtn');
+    const cnt0 = document.getElementById('plModalPayBtnContent');
+    try {
+      if (btn0 && cnt0) { btn0.disabled = true; cnt0.innerHTML = '<div class="spinner"></div> Waiting for wallet...'; }
+      const terms = { payee: recipient, token: inv.token, amount: units, ref: invoiceRefOf(inv.number) };
+      const hash = await payInvoiceOnchain(terms, `Invoice ${inv.number}`, (t) => { if (cnt0) cnt0.innerHTML = '<div class="spinner"></div> ' + t; });
+      WalletState.addTx({ type: 'send', label: `Paid invoice ${inv.number}`, display: `-${inv.amountText} ${inv.token}`, amount: Number(inv.amountText), token: inv.token, hash, to: recipient, status: 'confirmed' });
+      if (cnt0) cnt0.innerHTML = '✓ PAID';
+      showToast(`Invoice ${inv.number} paid. The freelancer's invoice list updates by itself.`);
+      WalletState.triggerChainSync(hash);
+      setTimeout(() => { closePayLinkPayerView(); if (btn0 && cnt0) { btn0.disabled = false; cnt0.textContent = 'SEND PAYMENT ON ARC'; } }, 2000);
+    } catch (err) {
+      showToast(errorMessage(err));
+      if (btn0 && cnt0) { btn0.disabled = false; cnt0.textContent = 'SEND PAYMENT ON ARC'; }
+    }
+    return;
+  }
   
   const tokenBal = WalletState.getTokenBal(token, 'ARC');
   const fee = token === 'USDC' ? 0.12 : 0;
