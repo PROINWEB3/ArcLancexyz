@@ -125,6 +125,7 @@ async function mount({ url = 'https://localhost/', walletChain = '0x4cef52', rat
     if (m === 'eth_gasPrice' || m === 'eth_blockNumber') return '0x1';
     if (m === 'eth_getTransactionReceipt') return { status: chain.receiptStatus, blockNumber: '0x2a' };
     if (m === 'eth_getBlockByNumber') return { timestamp: '0x' + BLOCK_TS.toString(16) };
+    if (m === 'eth_call' && chain.ethCall) { const r = await chain.ethCall(params[0].to, params[0].data); if (r !== undefined) return r; }
     if (m === 'eth_call') {
       const { to, data } = params[0];
       if (data.startsWith('0x70a08231')) return hex(to.toLowerCase() === USDC.toLowerCase() ? chain.balances.USDC : to.toLowerCase() === EURC.toLowerCase() ? (chain.balances.EURC || 0n) : 0n);
@@ -1004,4 +1005,376 @@ test('home guest view: 3-step block when disconnected, stat cards when connected
   btn.click();
   assert.ok(t.D.getElementById('page-paylink').classList.contains('active'), 'Pay Link page becomes active');
   assert.ok(t.D.querySelector('.nav-item[onclick*=paylink]').classList.contains('active'), 'Pay Link nav item is highlighted');
+});
+
+
+// ───────────────────────────────────────────────────────────────────────────────────────────────
+// Privacy: personal and payment data must never reach calldata, events, links or shared files.
+// These tests fail if free text, phone numbers or account-number-like strings are sent to a contract.
+// ───────────────────────────────────────────────────────────────────────────────────────────────
+const P2P_ADDR = '0xc1fe0448bfbdfaf1beace88f3a4b6275c2afcb4e';
+const ESCROW_V1_ADDR = '0xae2eca889198f06b808a043430e94bf062d38c61';
+const ESCROW_V2_ADDR = '0x957ad62cffe6038845a09506b18452320544950a';
+const SECRET_DETAILS = 'Hasnain 03000698887 JazzCash';
+const SECRET_IBAN = 'PK36SCBL0000001123456702';
+
+let abisPromise;
+function loadAbis() {
+  abisPromise ||= (async () => {
+    const out = path.join(tmp, 'privacy-abis.mjs');
+    await build({
+      stdin: { contents: `export { P2P_ABI } from './src/contracts/p2p-abi'; export { ESCROW_V2_ABI } from './src/contracts/escrow-v2-abi'; export * from './src/lib/privacy'; export { decodeFunctionData, encodeFunctionResult, parseAbi } from 'viem';`, resolveDir: ROOT, loader: 'ts' },
+      bundle: true, format: 'esm', outfile: out, platform: 'node', logLevel: 'silent', define: { 'import.meta.env': '{}' },
+    });
+    return import(pathToFileURL(out).href);
+  })();
+  return abisPromise;
+}
+
+const hex32 = (n) => '0x' + BigInt(n).toString(16).padStart(64, '0');
+const NOW = () => Math.floor(Date.now() / 1000);
+
+/** Printable ASCII runs inside calldata. Anything a person typed would show up here. */
+function asciiRuns(data) {
+  const b = Buffer.from(String(data).replace(/^0x/, ''), 'hex'); const runs = []; let cur = '';
+  for (const x of b) { if (x >= 32 && x < 127) cur += String.fromCharCode(x); else { if (cur.length >= 3) runs.push(cur); cur = ''; } }
+  if (cur.length >= 3) runs.push(cur);
+  return runs;
+}
+/** Fails when calldata holds any of the given secrets, or any text that looks like a phone, account number, IBAN or email. */
+function assertCalldataClean(A, data, secrets = []) {
+  const low = String(data).toLowerCase();
+  for (const sec of secrets) assert.ok(!low.includes(Buffer.from(sec).toString('hex')), `calldata contains the private text "${sec}"`);
+  for (const run of asciiRuns(data)) assert.ok(!A.looksPrivate(run), `calldata contains text that looks private: "${run}"`);
+}
+
+function p2pAd(over = {}) {
+  return { owner: OTHER, side: 0, currency: 'PKR', amount: 100_000_000n, remaining: 100_000_000n, price: 280_000_000n, minLimit: 10_000_000n, maxLimit: 100_000_000n, paymentMethods: 1, paymentWindowMinutes: 30, paymentDetails: '', active: true, createdAt: BigInt(NOW() - 3600), ...over };
+}
+function p2pOrder(over = {}) {
+  return { adId: 0n, buyer: ME, seller: OTHER, amount: 10_000_000n, fiatAmount: 2_800_000_000n, status: 0, createdAt: BigInt(NOW() - 60), paidAt: 0n, expiresAt: BigInt(NOW() + 1500), paymentReference: '', ...over };
+}
+/** Answers the P2P contract reads like the chain would, from plain objects. */
+function mockP2P(t, A, { ads = [], orders = [], mine = [] }) {
+  const abi = [...A.P2P_ABI, ...A.parseAbi(['function arbiter() view returns (address)'])];
+  const prev = t.chain.ethCall;
+  t.chain.ethCall = async (to, data) => {
+    if (to.toLowerCase() !== P2P_ADDR) return prev ? prev(to, data) : undefined;
+    const { functionName, args } = A.decodeFunctionData({ abi, data });
+    const enc = (result) => A.encodeFunctionResult({ abi, functionName, result });
+    if (functionName === 'adCount') return enc(BigInt(ads.length));
+    if (functionName === 'getAd') return enc(ads[Number(args[0])]);
+    if (functionName === 'orderCount') return enc(BigInt(orders.length));
+    if (functionName === 'getOrder') return enc(orders[Number(args[0])]);
+    if (functionName === 'orderIdsOf') return enc(mine.map(BigInt));
+    if (functionName === 'sellerStats') return enc([0n, 0n, 0n]);
+    if (functionName === 'arbiter') return enc('0x000000000000000000000000000000000000dEaD');
+    return undefined;
+  };
+}
+async function openP2P(t, tab) {
+  await t.connect();
+  t.W.confirm = () => true;
+  await t.W.navigate('p2p'); await sleep(900);
+  if (tab) { t.D.querySelector(`[data-p-tab="${tab}"]`).click(); await sleep(900); }
+}
+const setVal = (t, sel, v) => { const el = t.D.querySelector(sel); el.value = v; el.dispatchEvent(new t.W.Event('input', { bubbles: true })); };
+
+test('privacy: pure checks for phone, account, IBAN and email text, salted commitments and details packages', async () => {
+  const A = await loadAbis();
+  for (const bad of [SECRET_DETAILS, '0300-069 8887', '+92 300 0698887', SECRET_IBAN, 'ali@example.com', '12 34 56 78 90']) assert.equal(A.looksPrivate(bad), true, bad);
+  for (const ok of ['Logo design', 'INV-2026-0012', 'Milestone 1', 'ARCLANCE-12:bank', 'Escrow job 0a1b2c3d4e5f6a7b', '0x' + '1234567890'.repeat(6) + '1234']) assert.equal(A.looksPrivate(ok), false, ok);
+  const salt = A.newSalt(); const salt2 = A.newSalt();
+  assert.match(salt, /^0x[0-9a-f]{64}$/); assert.notEqual(salt, salt2, 'a fresh random salt each time');
+  const c = A.commitDetails(SECRET_DETAILS, salt);
+  assert.match(c, /^0x[0-9a-f]{64}$/);
+  assert.equal(A.commitDetails(SECRET_DETAILS, salt), c, 'same input, same hash');
+  assert.notEqual(A.commitDetails(SECRET_DETAILS, salt2), c, 'the salt changes the hash, so a phone number cannot be guessed from it');
+  const pkg = A.parseDetailsPackage(A.buildDetailsPackage({ orderId: '7', details: SECRET_DETAILS, salt }));
+  assert.deepEqual({ ...pkg }, { orderId: '7', details: SECRET_DETAILS, salt });
+  assert.equal(A.verifyDetailsPackage(pkg, c, 7), true, 'verified');
+  assert.equal(A.verifyDetailsPackage({ ...pkg, details: SECRET_DETAILS + ' x' }, c, 7), false, 'changed details are refused');
+  assert.equal(A.verifyDetailsPackage(pkg, c, 8), false, 'a package for another order is refused');
+  assert.equal(A.parseDetailsPackage('hello'), null);
+  assert.throws(() => A.paidReference(1, 'free text 0300 0698887'), /Unknown payment method/);
+  assert.equal(A.paidReference(12, 'mobile-wallet'), 'ARCLANCE-12:mobile-wallet');
+});
+
+test('privacy P2P: the details never leave the browser. Only a salted hash is sent in the ad', async () => {
+  const A = await loadAbis();
+  const t = await mount();
+  mockP2P(t, A, {});
+  await openP2P(t, 'create');
+  t.D.querySelector('[data-p-fside="1"]').click(); await sleep(200); // a buy ad needs no USDC lock, so one transaction
+  setVal(t, '[data-p-ff="amount"]', '100'); setVal(t, '[data-p-ff="price"]', '280'); setVal(t, '[data-p-ff="min"]', '10'); setVal(t, '[data-p-ff="max"]', '100');
+  setVal(t, '[data-p-ff="details"]', SECRET_DETAILS);
+  assert.match(t.text('#p2p-root'), /never sent to the blockchain/i, 'the page says where the details stay');
+  assert.doesNotMatch(t.text('#p2p-root'), /Stored on the blockchain/);
+  t.D.querySelector('[data-p-publish]').click();
+  assert.ok(await t.until(() => t.chain.sent.length === 1, 6000), 'the ad is published');
+  const tx = t.chain.sent[0];
+  assert.equal(tx.to.toLowerCase(), P2P_ADDR);
+  assertCalldataClean(A, tx.data, [SECRET_DETAILS, 'Hasnain', '03000698887', 'JazzCash']);
+  const { args } = A.decodeFunctionData({ abi: A.P2P_ABI, data: tx.data });
+  assert.match(args[0].paymentDetails, /^0x[0-9a-f]{64}$/, 'the only text field is a hash');
+  const stored = JSON.parse(t.W.localStorage.getItem('arclance_p2p_private'));
+  const rec = stored[args[0].paymentDetails];
+  assert.equal(rec.details, SECRET_DETAILS, 'the seller keeps the details in this browser');
+  assert.equal(A.commitDetails(rec.details, rec.salt), args[0].paymentDetails, 'the hash is keccak256("arclance-p2p-v1" + salt + details)');
+  assert.ok(!t.W.location.href.includes('Hasnain') && !t.W.location.href.includes('0300'), 'nothing in the page address');
+  assert.equal(t.D.querySelector('[data-p-ff="details"]')?.value ?? '', '', 'the form is cleared after publishing');
+});
+
+test('privacy P2P: old ads are archived. Their text is never shown, and only the owner sees them with a Cancel button', async () => {
+  const A = await loadAbis();
+  const t = await mount();
+  const salt = A.newSalt();
+  mockP2P(t, A, {
+    ads: [
+      p2pAd({ owner: ME, paymentDetails: SECRET_DETAILS }),                      // 0: old ad of the connected owner
+      p2pAd({ owner: OTHER, paymentDetails: 'Someone Else ' + SECRET_IBAN }),    // 1: old ad of somebody else
+      p2pAd({ owner: OTHER, paymentDetails: A.commitDetails('private', salt) }), // 2: new ad, hash only
+    ],
+    mine: [],
+  });
+  await openP2P(t);
+  await t.until(() => /Marketplace/.test(t.text('#p2p-root')), 4000); await sleep(600);
+  let page = t.D.getElementById('p2p-root').innerHTML;
+  assert.ok(!page.includes('Hasnain') && !page.includes('03000698887') && !page.includes(SECRET_IBAN) && !page.includes('Someone Else'), 'marketplace shows no old text');
+  assert.equal(t.D.querySelectorAll('[data-p-take]').length + t.D.querySelectorAll('[data-p-cancelad]').length, 1, 'only the hash-only ad is listed');
+  t.D.querySelector('[data-p-tab="orders"]').click(); await sleep(1200);
+  page = t.D.getElementById('p2p-root').innerHTML;
+  assert.match(t.text('#p2p-root'), /Old ads \(archived\)/);
+  assert.match(t.text('#p2p-root'), /Ad #0 · 100 USDC/);
+  assert.ok(t.D.querySelector('[data-p-cancelad="0"]'), 'the owner can cancel the old ad');
+  assert.equal(t.D.querySelector('[data-p-cancelad="1"]'), null, 'the old ad of somebody else is not shown at all');
+  assert.ok(!page.includes('Hasnain') && !page.includes('03000698887') && !page.includes(SECRET_IBAN) && !page.includes('Someone Else'), 'the archive shows no old text');
+});
+
+test('privacy P2P: the details package is checked against the on-chain hash; wrong or tampered packages are refused', async () => {
+  const A = await loadAbis();
+  const t = await mount();
+  const salt = A.newSalt(); const commit = A.commitDetails(SECRET_DETAILS, salt);
+  mockP2P(t, A, { ads: [p2pAd({ owner: OTHER, paymentDetails: commit })], orders: [p2pOrder({ buyer: ME, seller: OTHER })], mine: [0] });
+  await openP2P(t);
+  await t.W.ALP2P.open('0'); await sleep(900);
+  assert.ok(t.D.getElementById('p2p-pkg'), 'the buyer sees the paste box');
+  assert.ok(!t.D.getElementById('p2p-root').innerHTML.includes('Hasnain'), 'no details before checking');
+  const paste = async (text) => { t.D.getElementById('p2p-pkg').value = text; t.D.querySelector('[data-p-verify]').click(); await sleep(300); };
+  await paste('not a package');
+  assert.match(t.text('#p2p-root'), /not a details package/i);
+  await paste(A.buildDetailsPackage({ orderId: '0', details: 'Someone else 0311 1234567', salt }));
+  assert.match(t.text('#p2p-root'), /do not use these details/i); assert.ok(!t.D.getElementById('p2p-root').innerHTML.includes('0311'), 'tampered details are not shown');
+  await paste(A.buildDetailsPackage({ orderId: '5', details: SECRET_DETAILS, salt }));
+  assert.match(t.text('#p2p-root'), /do not use these details/i, 'a package for another order is refused');
+  await paste(A.buildDetailsPackage({ orderId: '0', details: SECRET_DETAILS, salt }));
+  assert.match(t.text('#p2p-root'), /Verified: these are the details the seller committed to/);
+  assert.match(t.text('#p2p-root'), /Hasnain 03000698887 JazzCash/, 'verified details are shown');
+  const stores = JSON.stringify({ ...t.W.localStorage }) + JSON.stringify({ ...t.W.sessionStorage }) + t.W.location.href;
+  assert.ok(!stores.includes('Hasnain') && !stores.includes('03000698887'), 'the pasted package stays in memory: not in storage, not in the address');
+  assert.equal(t.chain.sent.length, 0, 'nothing was sent to the chain');
+  await t.W.ALP2P.open('0'); await sleep(700);
+  assert.ok(!t.D.getElementById('p2p-root').innerHTML.includes('Hasnain'), 'reopening the order forgets the package');
+});
+
+test('privacy P2P: the ad owner copies the details package from this browser; it is not sent or stored anywhere else', async () => {
+  const A = await loadAbis();
+  const t = await mount();
+  const salt = A.newSalt(); const commit = A.commitDetails(SECRET_DETAILS, salt);
+  t.W.localStorage.setItem('arclance_p2p_private', JSON.stringify({ [commit]: { details: SECRET_DETAILS, salt, createdAt: 1 } }));
+  mockP2P(t, A, { ads: [p2pAd({ owner: ME, paymentDetails: commit })], orders: [p2pOrder({ buyer: OTHER, seller: ME })], mine: [0] });
+  let copied = ''; Object.defineProperty(t.W.navigator, 'clipboard', { value: { writeText: async (x) => { copied = x; } }, configurable: true });
+  await openP2P(t);
+  await t.W.ALP2P.open('0'); await sleep(900);
+  t.D.querySelector('[data-p-copypkg]').click(); await sleep(300);
+  const pkg = A.parseDetailsPackage(copied);
+  assert.equal(pkg.details, SECRET_DETAILS); assert.equal(pkg.orderId, '0');
+  assert.equal(A.verifyDetailsPackage(pkg, commit, 0), true);
+  assert.equal(t.chain.sent.length, 0, 'copying sends nothing');
+  assert.ok(!t.D.getElementById('p2p-root').innerHTML.includes('Hasnain'), 'the package text is not displayed on the page');
+});
+
+test('privacy P2P: paid reference and dispute reason are fixed codes, never typed text', async () => {
+  const A = await loadAbis();
+  const t = await mount();
+  const salt = A.newSalt();
+  mockP2P(t, A, { ads: [p2pAd({ owner: OTHER, paymentDetails: A.commitDetails('x', salt) })], orders: [p2pOrder({ buyer: ME, seller: OTHER, status: 0 })], mine: [0] });
+  await openP2P(t);
+  await t.W.ALP2P.open('0'); await sleep(900);
+  assert.equal(t.D.getElementById('p2p-ref'), null, 'no free-text payment reference box any more');
+  t.D.getElementById('p2p-method').value = 'mobile-wallet';
+  t.D.querySelector('[data-p-paid]').click();
+  assert.ok(await t.until(() => t.chain.sent.length === 1, 6000));
+  assertCalldataClean(A, t.chain.sent[0].data);
+  assert.equal(A.decodeFunctionData({ abi: A.P2P_ABI, data: t.chain.sent[0].data }).args[1], 'ARCLANCE-0:mobile-wallet');
+  // dispute: the page asks for a category, never for text
+  mockP2P(t, A, { ads: [p2pAd({ owner: OTHER, paymentDetails: A.commitDetails('x', salt) })], orders: [p2pOrder({ buyer: ME, seller: OTHER, status: 1, paidAt: BigInt(NOW() - 30) })], mine: [0] });
+  await t.W.ALP2P.open('0'); await sleep(900);
+  let asked = 0; t.W.prompt = () => { asked += 1; return 'my phone is 03000698887'; };
+  t.D.querySelector('[data-p-dispute]').click(); await sleep(300);
+  assert.equal(asked, 0, 'no free-text prompt');
+  assert.ok(t.D.querySelector('[data-p-dcat="payment-not-received"]'), 'a category list is shown');
+  t.D.querySelector('[data-p-dcat="payment-not-received"]').click();
+  assert.ok(await t.until(() => t.chain.sent.length === 2, 6000));
+  assertCalldataClean(A, t.chain.sent[1].data);
+  assert.equal(A.decodeFunctionData({ abi: A.P2P_ABI, data: t.chain.sent[1].data }).args[1], 'payment-not-received');
+});
+
+test('privacy P2P: the private export is separate and warned; the invoice backup never contains private details', async () => {
+  const A = await loadAbis();
+  const t = await mount({ storage: { arclance_invoices: JSON.stringify([]), arclance_usernames: JSON.stringify({ ali: ME }), arclance_my_username: 'ali', arclance_p2p_private: JSON.stringify({ ['0x' + '11'.repeat(32)]: { details: SECRET_DETAILS, salt: '0x' + '22'.repeat(32), createdAt: 1 } }), arclance_escrow_text: JSON.stringify({ abcd: { title: 'Secret job for Hasnain', milestones: ['call 03000698887'] } }) } });
+  let blob; t.W.URL.createObjectURL = (b) => { blob = b; return 'blob:test'; }; t.W.URL.revokeObjectURL = () => {};
+  t.D.getElementById('backup-export').click();
+  const text = await new Promise((res) => { const r = new t.W.FileReader(); r.onload = () => res(r.result); r.readAsText(blob); });
+  assert.ok(!text.includes('Hasnain') && !text.includes('03000698887') && !text.includes('0x' + '22'.repeat(32)), 'the shared backup file holds no private details or salts');
+  // the explicit private export warns first and is its own file
+  mockP2P(t, A, {}); await openP2P(t, 'create');
+  let asked = ''; t.W.confirm = (m) => { asked = m; return true; };
+  let name = ''; t.W.HTMLAnchorElement.prototype.click = function () { name = this.download; };
+  t.D.querySelector('[data-p-export]').click(); await sleep(200);
+  assert.match(asked, /private payment details and the salts/i);
+  assert.equal(name, 'arclance-private-p2p-details.json');
+});
+
+test('privacy escrow: neutral labels and hashes go on chain, the real title, descriptions and notes stay in this browser', async () => {
+  const A = await loadAbis();
+  const t = await mount();
+  t.chain.ethCall = async (to, data) => {
+    if (to.toLowerCase() === USDC.toLowerCase() && data.startsWith('0xdd62ed3e')) return hex32(10n ** 30n); // allowance is already enough: one transaction
+    if (to.toLowerCase() === ESCROW_V2_ADDR) { const { functionName } = A.decodeFunctionData({ abi: [...A.ESCROW_V2_ABI], data }); if (functionName === 'escrowIdsOf') return A.encodeFunctionResult({ abi: A.ESCROW_V2_ABI, functionName, result: [] }); if (functionName === 'arbiter') return hex32(BigInt('0x000000000000000000000000000000000000dEaD')); }
+    if (to.toLowerCase() === ESCROW_V1_ADDR) return hex32(32) + hex32(0);
+    return undefined;
+  };
+  await t.connect(); t.W.confirm = () => true;
+  await t.W.navigate('escrow'); await sleep(900);
+  t.D.querySelector('[data-es-new]').click(); await sleep(300);
+  const TITLE = 'Website for Hasnain 03000698887'; const DESC = 'Call 03000698887 after the first draft';
+  const field = (sel, v) => { const el = t.D.querySelector(sel); el.value = v; el.dispatchEvent(new t.W.Event('input', { bubbles: true })); };
+  field('[data-es-f="freelancer"]', OTHER); field('[data-es-f="title"]', TITLE);
+  field('[data-es-m="0"][data-k="amount"]', '10'); field('[data-es-m="0"][data-k="description"]', DESC);
+  assert.match(t.text('#page-escrow'), /Do not enter phone, bank or account numbers here/, 'warning beside the free-text fields');
+  assert.match(t.text('#page-escrow'), /not stored on the blockchain\. Share them with the freelancer directly/, 'the page says the real job details are shared directly');
+  t.D.querySelector('[data-es-create]').click();
+  assert.ok(await t.until(() => t.chain.sent.length === 1, 8000), 'the escrow is created');
+  const tx = t.chain.sent[0];
+  assert.equal(tx.to.toLowerCase(), ESCROW_V2_ADDR);
+  assertCalldataClean(A, tx.data, [TITLE, DESC, 'Hasnain', '03000698887']);
+  const { args } = A.decodeFunctionData({ abi: A.ESCROW_V2_ABI, data: tx.data });
+  assert.match(args[2], /^Escrow job [0-9a-f]{16}$/, 'neutral title plus a random tag');
+  assert.deepEqual(args[3].map((m) => m.description), ['Milestone 1']);
+  const saved = JSON.parse(t.W.localStorage.getItem('arclance_escrow_text'));
+  const rec = saved[A.parseEscrowTag(args[2])];
+  assert.equal(rec.title, TITLE); assert.deepEqual(rec.milestones, [DESC]);
+});
+
+test('privacy escrow: a delivery note goes on chain as a hash and a dispute as a category code', async () => {
+  const A = await loadAbis();
+  const t = await mount();
+  const tag = 'a1b2c3d4e5f60718';
+  const info = (client, freelancer) => ({ client, freelancer, arbiter: '0x000000000000000000000000000000000000dEaD', token: USDC, title: `Escrow job ${tag}`, totalAmount: 10_000_000n, releasedAmount: 0n, createdAt: BigInt(NOW() - 3600), deliveryDays: 14, milestoneCount: 1, finishedCount: 0, invoiceRef: '0x' + '00'.repeat(32), agentId: 0n, linkAgent: false, reputationPosted: false });
+  const ms = (status, extra = {}) => ({ amount: 10_000_000n, description: 'Milestone 1', status, deliveredAt: status ? BigInt(NOW() - 600) : 0n, deliveryNote: '', approvedAt: 0n, finishedAt: 0n, disputedAt: 0n, ...extra });
+  const state = { info: info(OTHER, ME), ms: ms(0) };
+  t.chain.ethCall = async (to, data) => {
+    if (to.toLowerCase() === ESCROW_V1_ADDR) return hex32(32) + hex32(0);
+    if (to.toLowerCase() !== ESCROW_V2_ADDR) return undefined;
+    const { functionName } = A.decodeFunctionData({ abi: A.ESCROW_V2_ABI, data });
+    const enc = (result) => A.encodeFunctionResult({ abi: A.ESCROW_V2_ABI, functionName, result });
+    if (functionName === 'getEscrow') return enc(state.info);
+    if (functionName === 'getMilestone') return enc(state.ms);
+    if (functionName === 'escrowIdsOf') return enc([0n]);
+    if (functionName === 'claimable') return enc(0n);
+    if (functionName === 'arbiter') return enc('0x000000000000000000000000000000000000dEaD');
+    return undefined;
+  };
+  await t.connect(); t.W.confirm = () => true; t.W.prompt = () => { throw new Error('no free-text prompt allowed'); };
+  await t.W.navigate('escrow'); await sleep(900);
+  // freelancer marks delivered with a note that contains a phone number
+  await t.W.ALEscrow.open('2:0'); await sleep(900);
+  const NOTE = 'Files are on my drive, call 03000698887';
+  t.D.getElementById('es-note-0').value = NOTE;
+  assert.match(t.text('#page-escrow'), /Do not enter phone, bank or account numbers here/);
+  t.D.querySelector('[data-es-deliver="0"]').click();
+  assert.ok(await t.until(() => t.chain.sent.length === 1, 8000));
+  assertCalldataClean(A, t.chain.sent[0].data, [NOTE, '03000698887']);
+  const note = A.decodeFunctionData({ abi: A.ESCROW_V2_ABI, data: t.chain.sent[0].data }).args[2];
+  assert.match(note, /^0x[0-9a-f]{64}$/, 'only a hash goes on chain');
+  const saved = JSON.parse(t.W.localStorage.getItem('arclance_escrow_text'));
+  assert.equal(saved[tag].notes['0'].text, NOTE, 'the real note stays in this browser');
+  assert.equal(A.deliveryNoteOnChain(NOTE, saved[tag].notes['0'].salt), note);
+  // client disputes: a category, never typed text
+  state.info = info(ME, OTHER); state.ms = ms(1, { deliveryNote: note });
+  await t.W.ALEscrow.open('2:0'); await sleep(900);
+  t.D.querySelector('[data-es-dispute="0"]').click(); await sleep(300);
+  assert.ok(t.D.querySelector('[data-es-dcat="not-delivered"]'), 'a category list is shown');
+  t.D.querySelector('[data-es-dcat="not-delivered"]').click();
+  assert.ok(await t.until(() => t.chain.sent.length === 2, 8000));
+  assertCalldataClean(A, t.chain.sent[1].data);
+  assert.equal(A.decodeFunctionData({ abi: A.ESCROW_V2_ABI, data: t.chain.sent[1].data }).args[2], 'not-delivered');
+});
+
+test('privacy invoice payment: the note is empty on chain and the plain invoice number is never sent', async () => {
+  const A = await loadAbis();
+  const t = await mount({ url: `https://localhost/pay/${ME}/25/Logo-design?inv=Hasnain-INV-100` });
+  assert.ok(await t.until(() => t.D.getElementById('paylink-modal')?.classList.contains('visible'), 4000));
+  await t.connect();
+  assert.ok(await t.until(() => t.D.getElementById('plModalPayBtn') && t.text('#pl-modal-service') === 'for invoice Hasnain-INV-100', 8000), 'the invoice stays bound after connecting');
+  await sleep(600);
+  t.D.getElementById('plModalPayBtn').click();
+  assert.ok(await t.until(() => t.chain.sent.length >= 2, 12000), 'approve, then pay');
+  const pay = t.chain.sent[1];
+  assert.equal(pay.to.toLowerCase(), '0xc449aa97457daeb15f2b34c73657b55dbf248342');
+  assert.ok(!pay.data.toLowerCase().includes(Buffer.from('Hasnain').toString('hex')) && !pay.data.toLowerCase().includes(Buffer.from('INV-100').toString('hex')), 'the invoice number text is not in the calldata');
+  assertCalldataClean(A, pay.data);
+  assert.equal(A.decodeFunctionData({ abi: A.parseAbi(['function payInvoice(address payee, address token, uint256 amount, bytes32 ref, string note)']), data: pay.data }).args[4], '', 'the note is empty on chain');
+});
+
+test('privacy Send: the note stays on this device. Calldata is a plain transfer and nothing typed is sent', async () => {
+  const t = await mount();
+  await t.connect(); t.W.confirm = () => true;
+  assert.match(t.text('label[for="payNote"]'), /saved on this device only/i);
+  assert.match(t.text('#page-payments'), /Do not enter phone, bank or account numbers here/);
+  t.D.getElementById('payRecipient').value = OTHER; t.D.getElementById('payAmount').value = '5'; t.D.getElementById('payToken').value = 'USDC';
+  const NOTE = 'Logo for Hasnain, call 03000698887';
+  t.D.getElementById('payNote').value = NOTE;
+  const p = t.W.TxManager.sendPayment();
+  assert.ok(await t.until(() => t.D.getElementById('sendConfirmOk'), 4000)); t.D.getElementById('sendConfirmOk').click();
+  await p; assert.ok(await t.until(() => t.chain.sent.length === 1, 6000));
+  const tx = t.chain.sent[0];
+  assert.ok(!(tx.data || '').toLowerCase().includes(Buffer.from('Hasnain').toString('hex')), 'the note is not in the calldata');
+  assert.equal((tx.data || '').length, 2 + 2 * 68, 'a plain token transfer: selector, recipient, amount. Room for no text at all');
+  assert.ok(!JSON.stringify(tx).includes('03000698887'), 'nothing of the note in the transaction object');
+  assert.equal(t.W.WalletState.getTxHistory()[0].note, NOTE, 'the note is saved in this browser only');
+  assert.equal(t.D.getElementById('payNote').value, '', 'and the field is cleared');
+});
+
+test('privacy links: phone, account, IBAN and email text is left out of pay links and the page warns', async () => {
+  assert.equal(buildPayLink(ME, 25, 'Hasnain 03000698887'), `https://arclance.xyz/pay/${ME}/25`, 'a private-looking label is dropped');
+  assert.equal(buildPayLink(ME, 25, 'Logo design', '03000698887'), `https://arclance.xyz/pay/${ME}/25/Logo-design`, 'a private-looking display name is dropped');
+  assert.equal(buildPayLink(ME, 25, 'Logo', 'ali', 'ali@example.com'), `https://arclance.xyz/pay/${ME}/25/Logo?u=ali`, 'a private-looking invoice number is dropped');
+  assert.equal(buildPayLink(ME, 25, SECRET_IBAN), `https://arclance.xyz/pay/${ME}/25`);
+  assert.equal(buildPayLink(ME, 25, 'Logo design', 'ali', 'INV-2026-0012'), `https://arclance.xyz/pay/${ME}/25/Logo-design?u=ali&inv=INV-2026-0012`, 'normal labels and invoice numbers are kept');
+  const t = await mount();
+  assert.match(t.text('#page-paylink'), /Do not enter phone, bank or account numbers here/, 'warning beside the label field');
+  await t.connect(); await t.W.navigate('invoices'); await sleep(300);
+  t.D.getElementById('inv-number').value = '03000698887'; t.W.updatePayLinkPreview();
+  assert.match(t.text('#inv-number-warning'), /looks like a phone, bank or account number/);
+  assert.ok(!t.text('#inv-link-text').includes('03000698887'), 'the link does not carry it');
+});
+
+test('privacy profile: a public profile refuses a phone, account number or email', async () => {
+  const A = await loadAbis();
+  const t = await mount();
+  t.chain.ethCall = async (to, data) => {
+    if (to.toLowerCase() === ESCROW_V2_ADDR) { const { functionName } = A.decodeFunctionData({ abi: [...A.ESCROW_V2_ABI], data }); if (functionName === 'escrowIdsOf') return A.encodeFunctionResult({ abi: A.ESCROW_V2_ABI, functionName, result: [] }); if (functionName === 'arbiter') return hex32(1); }
+    if (to.toLowerCase() === ESCROW_V1_ADDR) return hex32(32) + hex32(0);
+    return undefined;
+  };
+  await t.connect();
+  await t.W.navigate('escrow'); await sleep(900);
+  t.D.querySelector('[data-es-tab="freelancer"]').click(); await sleep(900);
+  assert.match(t.text('#al-profile'), /public on the blockchain\. Do not enter phone, bank or account numbers here/i);
+  t.D.getElementById('al-prof-name').value = 'Hasnain 03000698887'; t.D.getElementById('al-prof-desc').value = 'Logo design';
+  t.D.querySelector('[data-prof="register"]').click(); await sleep(500);
+  assert.equal(t.chain.sent.length, 0, 'nothing was sent');
+  assert.match(t.text('#al-profile'), /looks like a phone number/i);
 });

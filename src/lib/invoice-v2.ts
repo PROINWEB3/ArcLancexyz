@@ -96,10 +96,13 @@ export function invoiceFromSearch(search: string): { number: string; token: Invo
   }
 }
 
-/** Calldata for ArcLanceInvoicePay.payInvoice. The note is capped at 140 bytes by the contract. */
-export function encodePayInvoice(terms: InvoiceTerms, note = ''): Hex {
-  const clean = String(note ?? '').slice(0, 100)
-  return encodeFunctionData({ abi: INVOICE_PAY_ABI, functionName: 'payInvoice', args: [getAddress(terms.payee), getAddress(TOKEN_ADDR(terms.token)), terms.amount, terms.ref, clean] })
+/**
+ * Calldata for ArcLanceInvoicePay.payInvoice. The invoice is identified by its hash (`ref`, and the invoice ID the contract
+ * derives from it). The free-text note is always empty on chain: the second argument is accepted only so older callers
+ * keep working, and it is ignored so a plain invoice number or any typed text can never reach calldata or the event.
+ */
+export function encodePayInvoice(terms: InvoiceTerms, _ignoredNote?: string): Hex {
+  return encodeFunctionData({ abi: INVOICE_PAY_ABI, functionName: 'payInvoice', args: [getAddress(terms.payee), getAddress(TOKEN_ADDR(terms.token)), terms.amount, terms.ref, ''] })
 }
 
 export interface EscrowSummary {

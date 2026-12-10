@@ -3,6 +3,7 @@
 // Older links with a username as the target still open on the device that saved that username.
 import { SITE } from '../config/site';
 import { invoiceFromSearch, invoiceQuery } from '../lib/invoice-v2';
+import { looksPrivate } from '../lib/privacy';
 
 const slug = (v) => String(v ?? '').trim().replace(/\s+/g, '-');
 
@@ -13,14 +14,14 @@ export function buildPayLink(target, amount, label, name, invoiceNumber, invoice
   const a = amount === undefined || amount === null || amount === '' ? '' : String(amount).trim();
   if (a) {
     url += `/${encodeURIComponent(a)}`;
-    const l = slug(label);
+    const l = looksPrivate(label) ? '' : slug(label); // phone, bank, account numbers and emails never go into a link
     if (l) url += `/${encodeURIComponent(l)}`;
   }
   const params = [];
   const n = String(name || '').trim().replace(/^@/, '').toLowerCase();
-  if (/^[a-z0-9._-]{3,32}$/.test(n)) params.push(`u=${encodeURIComponent(n)}`);
+  if (/^[a-z0-9._-]{3,32}$/.test(n) && !looksPrivate(n)) params.push(`u=${encodeURIComponent(n)}`);
   // An invoice number makes the link pay through the invoice contract, so ArcLance can mark the invoice Paid by itself.
-  const q = a ? invoiceQuery(invoiceNumber, invoiceToken) : '';
+  const q = a && !looksPrivate(invoiceNumber) ? invoiceQuery(invoiceNumber, invoiceToken) : '';
   if (q) params.push(q);
   return params.length ? `${url}?${params.join('&')}` : url;
 }

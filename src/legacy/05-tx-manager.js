@@ -309,8 +309,11 @@ const TxManager = (() => {
         hash: txHash,
         amount,
         token,
+        // The note is kept on this device only. It is never part of the transaction.
+        note: (document.getElementById('payNote')?.value || '').trim().slice(0, 140),
         status: 'confirmed'
       });
+      const noteEl = document.getElementById('payNote'); if (noteEl) noteEl.value = '';
       _setState('sendPayBtn','sendPayBtnContent','confirmed',base);
       trackTxToast(txHash, `Send ${amount} ${token}`, { receipt: { amount, token, sender: WalletState.getAddr(), recipient, label: `Send ${amount} ${token}` } });
       WalletState.triggerChainSync(txHash);

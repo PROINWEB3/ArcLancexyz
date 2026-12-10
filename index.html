@@ -422,8 +422,9 @@
 
               <!-- OPTIONAL NOTE -->
               <div class="form-group" style="margin-bottom:14px">
-                <label class="form-label" for="payNote">Note (optional)</label>
-                <input class="form-input" id="payNote" type="text" placeholder="Logo design — Invoice #42">
+                <label class="form-label" for="payNote">Note (optional, saved on this device only)</label>
+                <input class="form-input" id="payNote" type="text" maxlength="140" placeholder="Logo design — Invoice #42" autocomplete="off">
+                <div style="font-size:11px;color:var(--text2);margin-top:6px;line-height:1.5">Saved on this device only. It is not sent to the blockchain or to the recipient. Do not enter phone, bank or account numbers here.</div>
               </div>
 
               <!-- COMPACT FEE SUMMARY -->
@@ -812,6 +813,7 @@
                 <div>
                   <label class="form-label" for="pl-service">Service Label</label>
                   <input class="form-input" id="pl-service" type="text" placeholder="Logo Design" oninput="updateMainPayLink()" style="background:#FFFFFF">
+                  <div style="font-size:11px;color:var(--text2);margin-top:6px;line-height:1.5">This label becomes part of the link that anyone you share it with can read. Do not enter phone, bank or account numbers here.</div>
                 </div>
               </div>
               <div id="pl-local-preview" style="display:none;background:#FFFFFF;border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-top:10px;gap:10px;flex-wrap:wrap">

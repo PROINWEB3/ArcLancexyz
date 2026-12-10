@@ -8,6 +8,11 @@ import { P2P_ABI, ORDER_STATUS } from '../contracts/p2p-abi';
 import { P2P_COUNTRIES, P2P_DEMO_NOTICE, getCountry, countryOfCurrency, methodBit, methodsFromMask } from '../config/p2p-countries';
 import { readContract, encodeCall, hasCode } from '../lib/contract';
 import { runArcTx, allowanceOf, approveExact } from './lib-tx.js';
+import {
+  isCommitText, newSalt, commitDetails, saveP2PPrivate, getP2PPrivate, removeP2PPrivate, allP2PPrivate,
+  buildDetailsPackage, parseDetailsPackage, verifyDetailsPackage, P2P_DISPUTE_CATEGORIES, P2P_PAID_METHODS,
+  isCategory, paidReference,
+} from '../lib/privacy';
 
 const P2P_FULL_ABI = [
   ...P2P_ABI,
@@ -23,6 +28,7 @@ const p = {
   order: null, orderAd: null, orderErr: '', takeAd: null, takeAmount: '',
   deployed: null, busy: false, msg: '', msgKind: 'info', lastTx: '',
   rates: null, ratesErr: '', stats: {}, timer: null, arbiter: null,
+  allAds: [], legacyMine: [], pkg: null, pkgMsg: '', disputePick: false, paidMethod: 'bank',
   form: { side: 0, country: 'PK', amount: '', price: '', min: '', max: '', methods: 1, window: '30', details: '' },
 };
 
@@ -80,8 +86,16 @@ async function checkDeployed() {
   return p.deployed;
 }
 
-const normAd = (id, a) => ({ id: String(id), ...a, side: Number(a.side), paymentMethods: Number(a.paymentMethods), paymentWindowMinutes: Number(a.paymentWindowMinutes), createdAt: Number(a.createdAt) });
+// An ad's payment text is never kept or shown. Only a salted hash is valid; anything else is an old ad that is archived.
+const normAd = (id, a) => {
+  const { paymentDetails, ...rest } = a;
+  const commit = isCommitText(paymentDetails) ? paymentDetails : '';
+  return { id: String(id), ...rest, commit, legacy: !commit, side: Number(a.side), paymentMethods: Number(a.paymentMethods), paymentWindowMinutes: Number(a.paymentWindowMinutes), createdAt: Number(a.createdAt) };
+};
 const normOrder = (id, o) => ({ id: String(id), ...o, adId: String(o.adId), status: Number(o.status), createdAt: Number(o.createdAt), paidAt: Number(o.paidAt), expiresAt: Number(o.expiresAt) });
+
+// Old ads (made before details moved off chain): only the owner sees them, as id, amount, status and a Cancel button.
+const legacyOf = (ads) => (me() ? ads.filter((a) => a.legacy && lc(a.owner) === lc(me())) : []);
 
 // Seller reputation: on-chain counters only
 async function loadStats(owner) {
@@ -103,7 +117,9 @@ async function loadAds() {
     const count = Number(await readContract(P2P_ADDRESS, P2P_ABI, 'adCount'));
     const ids = Array.from({ length: Math.min(count, 60) }, (_, i) => count - 1 - i);
     const ads = await Promise.all(ids.map(async (id) => normAd(id, await readContract(P2P_ADDRESS, P2P_ABI, 'getAd', [BigInt(id)]))));
-    p.ads = ads.filter((a) => a.active);
+    p.allAds = ads;
+    p.ads = ads.filter((a) => a.active && !a.legacy);
+    p.legacyMine = legacyOf(ads);
     await Promise.all([...new Set(p.ads.map((a) => a.owner))].map(loadStats));
   } catch (e) { p.adsErr = errorMessage(e); p.ads = null; }
   p.loading = false; render();
@@ -118,6 +134,18 @@ async function loadOrders() {
     p.orders = await Promise.all([...ids].reverse().slice(0, 30).map(async (id) => normOrder(id, await readContract(P2P_ADDRESS, P2P_ABI, 'getOrder', [id]))));
   } catch (e) { p.ordersErr = errorMessage(e); p.orders = null; }
   p.loading = false; render();
+  loadLegacy();
+}
+
+async function loadLegacy() {
+  if (!me() || !P2P_ADDRESS) return;
+  try {
+    const count = Number(await readContract(P2P_ADDRESS, P2P_ABI, 'adCount'));
+    const ids = Array.from({ length: Math.min(count, 60) }, (_, i) => count - 1 - i);
+    p.allAds = await Promise.all(ids.map(async (id) => normAd(id, await readContract(P2P_ADDRESS, P2P_ABI, 'getAd', [BigInt(id)]))));
+    p.legacyMine = legacyOf(p.allAds);
+  } catch { p.legacyMine = []; }
+  render();
 }
 
 async function loadArbiter() {
@@ -132,7 +160,7 @@ async function loadArbiter() {
 
 async function openOrder(id) {
   p.stats = {};
-  p.tab = 'order'; p.order = null; p.orderErr = ''; p.msg = ''; p.lastTx = ''; render();
+  p.tab = 'order'; p.order = null; p.orderErr = ''; p.msg = ''; p.lastTx = ''; p.pkg = null; p.pkgMsg = ''; p.disputePick = false; render();
   try {
     p.order = normOrder(id, await readContract(P2P_ADDRESS, P2P_ABI, 'getOrder', [BigInt(id)]));
     p.orderAd = normAd(p.order.adId, await readContract(P2P_ADDRESS, P2P_ABI, 'getAd', [BigInt(p.order.adId)]));
@@ -211,9 +239,15 @@ function createAdFlow() {
   if (typeof window.confirm === 'function' && !window.confirm(confirmMsg)) return;
   act('Preparing…', async () => {
     if (f.side === 0 && !(await ensureAllowance(amount, 'Step 1 of 2:'))) return;
-    const input = { side: f.side, currency: getCountry(f.country).currency, amount, price, minLimit: min, maxLimit: max, paymentMethods: f.methods, paymentWindowMinutes: Number(f.window), paymentDetails: f.details.trim() };
-    p.lastTx = await runArcTx(P2P_ADDRESS, encodeCall(P2P_ABI, 'createAd', [input]), (t) => setMsg(`${f.side === 0 ? 'Step 2 of 2: lock USDC and publish. ' : ''}${t}`));
-    setMsg('Ad published.', 'ok');
+    // The details stay in this browser with a random salt. Only keccak256("arclance-p2p-v1" + salt + details) goes on chain.
+    const details = f.details.trim(); const salt = newSalt(); const commit = commitDetails(details, salt);
+    saveP2PPrivate(commit, { details, salt, createdAt: Date.now() });
+    const input = { side: f.side, currency: getCountry(f.country).currency, amount, price, minLimit: min, maxLimit: max, paymentMethods: f.methods, paymentWindowMinutes: Number(f.window), paymentDetails: commit };
+    try {
+      p.lastTx = await runArcTx(P2P_ADDRESS, encodeCall(P2P_ABI, 'createAd', [input]), (t) => setMsg(`${f.side === 0 ? 'Step 2 of 2: lock USDC and publish. ' : ''}${t}`));
+    } catch (e) { removeP2PPrivate(commit); throw e; }
+    setMsg('Ad published. When a buyer takes an order, open it and send them the details package yourself.', 'ok');
+    p.form.details = '';
     p.tab = 'market'; WalletState.triggerChainSync(); loadAds();
   });
 }
@@ -317,7 +351,7 @@ function ordersHtml() {
       <div style="font-size:11px;color:var(--text2)">${lc(me()) === lc(o.buyer) ? 'You are buying' : 'You are selling'} · ${new Date(o.createdAt * 1000).toLocaleString()}</div></div>
       ${expired ? statusBadge('fail', 'Expired') : statusBadge(o.status === 2 ? 'ok' : o.status === 3 ? 'info' : o.status === 4 ? 'fail' : 'pending', ORDER_STATUS[o.status] || '?')}</div>`;
   }).join('') : emptyState('You have no orders yet');
-  return `${tabsHtml()}${body}${msgHtml()}`;
+  return `${tabsHtml()}${body}${legacyHtml()}${msgHtml()}`;
 }
 
 function createHtml() {
@@ -332,8 +366,33 @@ function createHtml() {
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${field('Minimum order (USDC)', 'min', '10')}${field('Maximum order (USDC)', 'max', '100')}</div>
     <div class="form-group"><label class="form-label">Payment methods in ${esc(country.name)}</label><div style="display:flex;gap:12px;flex-wrap:wrap">${methods}</div></div>
     <div class="form-group"><label class="form-label">Payment window</label><div class="slip-btns">${['15', '30', '60'].map((w) => `<button type="button" class="slip-btn ${f.window === w ? 'active' : ''}" data-p-fwin="${w}">${w} min</button>`).join('')}</div></div>
-    <div class="form-group"><label class="form-label">Payment details for the buyer</label><textarea class="form-input" data-p-ff="details" rows="3" maxlength="300" placeholder="Account name and number">${esc(f.details)}</textarea><div style="font-size:11px;color:var(--text2);margin-top:6px">Stored on the blockchain, so anyone can read it.</div>${demoNote()}</div>
-    ${msgHtml()}<button type="button" class="tx-btn tx-btn-yellow" data-p-publish="1" ${p.busy ? 'disabled' : ''}>${!WalletState.connected() ? 'Connect Wallet' : p.busy ? '<div class="spinner"></div> Working…' : f.side === 0 ? 'Approve USDC, lock and publish' : 'Publish ad'}</button>`;
+    <div class="form-group"><label class="form-label">Payment details for the matched buyer (private)</label><textarea class="form-input" data-p-ff="details" rows="3" maxlength="300" placeholder="Account name and number" autocomplete="off">${esc(f.details)}</textarea><div style="font-size:11px;color:var(--text2);margin-top:6px;line-height:1.5">Private. These stay in this browser and are never sent to the blockchain or put in a link. Only a salted hash is published. When a buyer takes your order, open it, copy the details package and send it to them yourself through a chat you already use.</div>${demoNote()}</div>
+    ${msgHtml()}<button type="button" class="tx-btn tx-btn-yellow" data-p-publish="1" ${p.busy ? 'disabled' : ''}>${!WalletState.connected() ? 'Connect Wallet' : p.busy ? '<div class="spinner"></div> Working…' : f.side === 0 ? 'Approve USDC, lock and publish' : 'Publish ad'}</button>
+    <div style="margin-top:14px"><button type="button" class="btn btn-ghost btn-sm" data-p-export="1">Export my private details</button><div style="font-size:11px;color:var(--text2);margin-top:6px;line-height:1.5">Optional. The file contains your private payment details and the salts. It is never part of the invoice backup. Keep it offline and never share it.</div></div>`;
+}
+
+// Payment details never come from the chain. The ad owner copies a package from this browser; the other side pastes it and the app checks it against the hash.
+function detailsPanelHtml(o, a) {
+  const box = (inner) => `<div style="border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px"><div class="form-label">Payment details</div>${inner}${demoNote()}</div>`;
+  const note = (t) => `<div style="font-size:11px;color:var(--text2);margin-top:6px;line-height:1.5">${t}</div>`;
+  if (a.legacy) return box(`<div style="font-size:12px">This order belongs to an old ad. ArcLance does not show the text of old ads. Ask the other side for the payment details directly.</div>`);
+  if (me() && lc(me()) === lc(a.owner)) {
+    const rec = getP2PPrivate(a.commit);
+    if (!rec) return box(`<div style="font-size:12px">The private details for this ad are not saved in this browser, so ArcLance cannot build the package. Send the details yourself, or cancel the ad and publish a new one.</div>`);
+    return box(`<div style="font-size:12px">Send the details package to the other side of this order through a chat you already use. ArcLance does not store or send it for you.</div><div style="margin-top:8px"><button type="button" class="btn btn-primary btn-sm" data-p-copypkg="1">Copy details package</button></div>${note('Send it only to the other party of this order. Anyone who has it can read your details.')}`);
+  }
+  if (p.pkg && p.pkg.ok) return box(`<div style="font-size:12px;color:var(--green);margin-bottom:6px">Verified: these are the details the seller committed to on the blockchain.</div><div style="font-size:13px;white-space:pre-wrap">${esc(p.pkg.details)}</div>${note('Shown only here, only now. They are not saved. Methods: ' + esc(methodsText(a.paymentMethods, a.currency).join(', ')) + '. Put ARCLANCE-' + esc(o.id) + ' in your payment note.')}`);
+  return box(`<div style="font-size:12px">Ask the other side to send you the details package, then paste it here.</div><textarea class="form-input" id="p2p-pkg" rows="3" placeholder="ARCLANCE-DETAILS-V1:..." autocomplete="off" spellcheck="false" style="margin-top:8px"></textarea><div style="margin-top:8px"><button type="button" class="btn btn-primary btn-sm" data-p-verify="1">Check details</button></div>${p.pkgMsg ? `<div style="font-size:12px;color:var(--red);margin-top:8px;line-height:1.5">${esc(p.pkgMsg)}</div>` : ''}${note('The pasted package stays in memory only. It is not saved and not put in any link.')}`);
+}
+
+function disputePickerHtml() {
+  return `<div style="border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:14px"><div class="form-label">Choose the reason</div><div style="font-size:11px;color:var(--text2);margin-bottom:8px">Only this category is written to the blockchain. Explain the details to the arbiter directly.</div><div style="display:flex;gap:8px;flex-wrap:wrap">${P2P_DISPUTE_CATEGORIES.map((c) => `<button type="button" class="btn btn-ghost btn-sm" data-p-dcat="${c.code}">${esc(c.label)}</button>`).join('')}<button type="button" class="btn btn-ghost btn-sm" data-p-dcancel="1">Cancel</button></div></div>`;
+}
+
+function legacyHtml() {
+  if (!WalletState.connected() || !p.legacyMine.length) return '';
+  const rows = p.legacyMine.map((a) => `<div class="tx-row" style="gap:12px"><div style="flex:1"><div style="font-size:13px;font-weight:600">Ad #${esc(a.id)} · ${fromUnits(a.amount, 6, 2)} USDC</div><div style="font-size:11px;color:var(--text2)">Left in the ad: ${fromUnits(a.remaining, 6, 2)} USDC</div></div>${a.active ? statusBadge('pending', 'Active') : statusBadge('info', 'Closed')}${a.active ? `<button type="button" class="btn btn-ghost btn-sm" data-p-cancelad="${esc(a.id)}" ${p.busy ? 'disabled' : ''}>Cancel</button>` : ''}</div>`).join('');
+  return `<div style="margin-top:18px"><div class="form-label">Old ads (archived)</div><div style="font-size:11px;color:var(--text2);margin-bottom:8px;line-height:1.5">These ads were made before payment details moved off the blockchain. ArcLance no longer lists them or shows their text. You can still cancel your own and get any locked USDC back.</div>${rows}</div>`;
 }
 
 function orderHtml() {
@@ -352,7 +411,7 @@ function orderHtml() {
   ].join('');
   const btn = (label, attr, cls = 'btn-primary') => `<button type="button" class="btn ${cls}" ${attr} ${p.busy ? 'disabled' : ''}>${label}</button>`;
   let actions = '';
-  if (s === 0 && isBuyer && !expired) actions += `<input class="form-input" id="p2p-ref" placeholder="Your payment transaction ID (optional)" maxlength="120" style="margin-bottom:8px">${btn('I have paid', 'data-p-paid="1"')} `;
+  if (s === 0 && isBuyer && !expired) actions += `<label class="form-label" for="p2p-method">How did you pay?</label><select class="form-select" id="p2p-method" style="margin-bottom:8px;max-width:260px">${P2P_PAID_METHODS.map((m) => `<option value="${m.code}" ${p.paidMethod === m.code ? 'selected' : ''}>${esc(m.label)}</option>`).join('')}</select><div style="font-size:11px;color:var(--text2);margin-bottom:8px">Only this choice and the order number are written to the blockchain.</div>${btn('I have paid', 'data-p-paid="1"')} `;
   if (s === 1 && isSeller) actions += btn('Confirm payment received', 'data-p-confirm="1"') + ' ';
   if ((s === 0 && (isBuyer || expired)) ) actions += btn(expired ? 'Cancel expired order' : 'Cancel order', 'data-p-cancel="1"', 'btn-ghost') + ' ';
   if (s === 1 && (isBuyer || isSeller)) actions += btn('Dispute', 'data-p-dispute="1"', 'btn-ghost');
@@ -369,9 +428,9 @@ function orderHtml() {
       <div class="info-row"><span class="k">Price</span><span class="v">${fiatText(a.price)} ${esc(a.currency)} per USDC</span></div>
       <div class="info-row"><span class="k">Seller</span><span class="v">${shortAddress(o.seller)} · ${esc(repText(lc(a.owner) === lc(o.seller) ? stat : null))}</span></div>
       <div class="info-row"><span class="k">Payment reference</span><span class="v mono">ARCLANCE-${o.id}</span></div></div>
-    ${isBuyer && s <= 1 ? `<div style="border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px"><div class="form-label">Payment instructions</div><div style="font-size:13px;white-space:pre-wrap">${esc(a.paymentDetails)}</div><div style="font-size:11px;color:var(--text2);margin-top:6px">Methods: ${esc(methodsText(a.paymentMethods, a.currency).join(', '))}. Put the reference in your payment note.</div>${demoNote()}</div>` : ''}
-    ${timeline}${o.paymentReference ? `<div style="font-size:11px;color:var(--text2);margin-top:8px">Buyer reference: ${esc(o.paymentReference)}</div>` : ''}
-    ${actions ? `<div style="margin-top:14px">${actions}</div>` : ''}${disputeNotice}${msgHtml()}
+    ${(isBuyer || isSeller) && s <= 1 ? detailsPanelHtml(o, a) : ''}
+    ${timeline}${/^ARCLANCE-\d+(:[a-z-]+)?$/.test(o.paymentReference) ? `<div style="font-size:11px;color:var(--text2);margin-top:8px">Buyer reference: ${esc(o.paymentReference)}</div>` : ''}
+    ${actions ? `<div style="margin-top:14px">${actions}</div>` : ''}${p.disputePick ? disputePickerHtml() : ''}${disputeNotice}${msgHtml()}
     <button type="button" class="btn btn-ghost btn-sm" data-p-tab="orders" style="margin-top:14px">Back to orders</button>`;
 }
 
@@ -391,7 +450,7 @@ function bind() {
   bound = true;
   root.addEventListener('click', (e) => {
     const el = e.target.closest('button,[data-p-open]'); if (!el) return; const d = el.dataset;
-    if (d.pTab) { p.tab = d.pTab; p.msg = ''; p.lastTx = ''; p.takeAd = null; render(); if (p.tab === 'market') loadAds(); if (p.tab === 'orders') loadOrders(); loadRates(); }
+    if (d.pTab) { p.tab = d.pTab; p.msg = ''; p.lastTx = ''; p.takeAd = null; p.pkg = null; p.pkgMsg = ''; p.disputePick = false; render(); if (p.tab === 'market') loadAds(); if (p.tab === 'orders') loadOrders(); loadRates(); }
     else if (d.pSide) { p.side = d.pSide; render(); }
     else if (d.pCountry) { p.country = d.pCountry; p.method = 0; render(); }
     else if (d.pTake) { if (!WalletState.connected()) { WalletManager.openModal(); return; } p.takeAd = p.ads.find((a) => a.id === d.pTake); p.takeAmount = ''; p.msg = ''; render(); }
@@ -408,7 +467,8 @@ function bind() {
     else if (d.pPublish) { if (!WalletState.connected()) WalletManager.openModal(); else createAdFlow(); }
     else if (d.pPaid) {
       if (typeof window.confirm === 'function' && !window.confirm('This marks the order as paid on-chain. Only continue if you have already sent the payment.')) return;
-      const ref = ($('p2p-ref')?.value || '').trim() || `ARCLANCE-${p.order.id}`;
+      const method = $('p2p-method')?.value || 'bank'; p.paidMethod = method;
+      let ref; try { ref = paidReference(p.order.id, method); } catch (e) { setMsg(errorMessage(e), 'error'); return; }
       orderAction('markPaid', [BigInt(p.order.id), ref], 'Payment marked on-chain. The seller must open the page to confirm.');
     }
     else if (d.pConfirm) {
@@ -422,8 +482,32 @@ function bind() {
     }
     else if (d.pDispute) {
       if (typeof window.confirm === 'function' && !window.confirm('This opens a dispute. The arbiter will review and decide who receives the USDC.')) return;
-      const reason = window.prompt('Why are you opening a dispute?');
-      if (reason && reason.trim()) orderAction('openDispute', [BigInt(p.order.id), reason.trim()], 'Dispute opened.');
+      p.disputePick = true; render();
+    }
+    else if (d.pDcat) {
+      if (!isCategory(P2P_DISPUTE_CATEGORIES, d.pDcat)) return;
+      p.disputePick = false;
+      orderAction('openDispute', [BigInt(p.order.id), d.pDcat], 'Dispute opened.');
+    }
+    else if (d.pDcancel) { p.disputePick = false; render(); }
+    else if (d.pVerify) {
+      const pkg = parseDetailsPackage($('p2p-pkg')?.value || '');
+      if (!pkg) { p.pkg = null; p.pkgMsg = 'That is not a details package. Ask the other side to copy it again from their order page.'; render(); return; }
+      if (!verifyDetailsPackage(pkg, p.orderAd?.commit, p.order.id)) { p.pkg = null; p.pkgMsg = 'Do NOT use these details. They do not match what the seller committed to on the blockchain for this order.'; render(); return; }
+      p.pkg = { ok: true, details: pkg.details }; p.pkgMsg = ''; render();
+    }
+    else if (d.pCopypkg) {
+      const rec = getP2PPrivate(p.orderAd?.commit);
+      if (!rec) { setMsg('No private details for this ad are saved in this browser.', 'error'); return; }
+      const text = buildDetailsPackage({ orderId: p.order.id, details: rec.details, salt: rec.salt });
+      const done = () => setMsg('Copied. Send it only to the other party of this order.', 'ok');
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => setMsg('Could not copy. Allow clipboard access and try again.', 'error'));
+      else setMsg('Could not copy. Allow clipboard access and try again.', 'error');
+    }
+    else if (d.pExport) {
+      if (typeof window.confirm === 'function' && !window.confirm('This file contains your private payment details and the salts. Anyone who gets it can read them. Keep it offline and never share it. Download it?')) return;
+      const blob = new Blob([JSON.stringify({ warning: 'PRIVATE. Contains payment details and salts. Never share.', p2p: allP2PPrivate() }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'arclance-private-p2p-details.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
     else if (d.pResolve) {
       if (typeof window.confirm === 'function' && !window.confirm('You are deciding this dispute. This cannot be undone.')) return;
