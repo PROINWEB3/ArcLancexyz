@@ -116,11 +116,12 @@ test('hostile invoice parameters are refused', () => {
 test('the payment call data is for payInvoice with the exact terms', async () => {
   const { decodeFunctionData } = await import('viem');
   const { INVOICE_PAY_ABI } = await load('src/contracts/invoice-pay-abi.ts', 'invoice-abi');
-  const data = V.encodePayInvoice(terms, 'Invoice INV-001');
+  const data = V.encodePayInvoice(terms, 'Invoice INV-001 for Hasnain 03000698887');
   const d = decodeFunctionData({ abi: INVOICE_PAY_ABI, data });
   assert.equal(d.functionName, 'payInvoice');
   assert.deepEqual(d.args.slice(0, 4), [terms.payee, USDC, terms.amount, terms.ref]);
-  assert.equal(d.args[4], 'Invoice INV-001');
+  assert.equal(d.args[4], '', 'the note is always empty on chain: the invoice is identified by its hash only');
+  assert.ok(!data.toLowerCase().includes(Buffer.from('INV-001').toString('hex')), 'the plain invoice number is not in the calldata');
 });
 
 // ── reputation helpers ──

@@ -5,6 +5,7 @@ import { uiIcon, stripPictographs } from '../assets/ui-icons';
 import { buildPayLink } from './lib-paylink.js';
 import { ARC } from '../config/chain-config';
 import { formatDue } from '../lib/invoice-due';
+import { looksPrivate } from '../lib/privacy';
 import { isRegistryConfigured, resolveNameOnChain, formatShortAddr } from './16-rates-username.js';
 /* ══════════════════════════════════════
    TOAST
@@ -128,7 +129,8 @@ function updateInvoiceNumberWarning() {
   const input = document.getElementById('inv-number');
   if (!input) return;
   let note = document.getElementById('inv-number-warning');
-  if (!hasInvoiceNumber(input.value)) { if (note) note.remove(); return; }
+  const dup = hasInvoiceNumber(input.value); const priv = looksPrivate(input.value);
+  if (!dup && !priv) { if (note) note.remove(); return; }
   if (!note) {
     note = document.createElement('div');
     note.id = 'inv-number-warning';
@@ -136,7 +138,9 @@ function updateInvoiceNumberWarning() {
     note.style.cssText = 'font-size:12px;color:var(--yellow);margin-top:6px;line-height:1.5';
     input.insertAdjacentElement('afterend', note);
   }
-  note.textContent = `An invoice numbered ${input.value.trim()} is already saved in this browser. Use a new number if you can: two invoices with the same number, amount and wallet cannot both be paid through the invoice contract.`;
+  note.textContent = priv
+    ? 'This invoice number looks like a phone, bank or account number or an email. It is left out of the pay link. Use a plain number such as INV-001.'
+    : `An invoice numbered ${input.value.trim()} is already saved in this browser. Use a new number if you can: two invoices with the same number, amount and wallet cannot both be paid through the invoice contract.`;
 }
 
 function updatePayLinkPreview() {

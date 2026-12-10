@@ -8,6 +8,7 @@ import { encodeRegisterAgent, agentIdFromLogs, ownsAgent, savedAgentId, saveAgen
 import { buildPayLink } from './lib-paylink.js';
 import { runArcTx } from './lib-tx.js';
 import { esc } from './lib-ui.js';
+import { looksPrivate, PRIVATE_FIELD_WARNING } from '../lib/privacy';
 
 const ps = { host: null, agentId: null, rep: null, loading: false, busy: false, msg: '', kind: 'info', err: '' };
 const me = () => (typeof WalletState !== 'undefined' ? WalletState.getAddr() : '');
@@ -28,7 +29,7 @@ function draw() {
   } else if (ps.agentId === null) {
     body = `<div style="font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:10px">Create a free profile on Arc (an ERC-8004 agent). Jobs that finish in escrow then add to your public track record. Clients cannot be forced to use it: they enter your profile number when they create an escrow.</div>
       <div class="form-group"><label class="form-label">Name</label><input class="form-input" id="al-prof-name" maxlength="60" placeholder="Ali Hassan, logo designer"></div>
-      <div class="form-group"><label class="form-label">One line about your work</label><input class="form-input" id="al-prof-desc" maxlength="200" placeholder="Brand identity and web design"></div>
+      <div class="form-group"><label class="form-label">One line about your work</label><input class="form-input" id="al-prof-desc" maxlength="200" placeholder="Brand identity and web design"><div style="font-size:11px;color:var(--text2);margin-top:6px;line-height:1.5">The name and this line are public on the blockchain. ${PRIVATE_FIELD_WARNING}</div></div>
       <button type="button" class="btn btn-primary btn-sm" data-prof="register" ${ps.busy ? 'disabled' : ''}>${ps.busy ? 'Working…' : 'Create my profile'}</button>
       <div style="margin-top:12px;font-size:11px;color:var(--text2)">Already have one? <input class="form-input" id="al-prof-existing" inputmode="numeric" placeholder="Profile number" style="display:inline-block;width:150px;min-height:30px;padding:0 8px"> <button type="button" class="btn btn-ghost btn-sm" data-prof="link">Use it</button></div>`;
   } else {
@@ -61,6 +62,7 @@ async function register() {
   const name = document.getElementById('al-prof-name')?.value?.trim() || '';
   const desc = document.getElementById('al-prof-desc')?.value?.trim() || '';
   if (name.length < 2) { note('Enter your name (at least 2 characters).', 'error'); return; }
+  if (looksPrivate(name) || looksPrivate(desc)) { note('The name or description looks like a phone number, bank or account number or an email. Your profile is public on the blockchain, so it was not sent. Remove it and try again.', 'error'); return; }
   ps.busy = true; note('Preparing…');
   try {
     const payLink = buildPayLink(me(), undefined, undefined, '');
