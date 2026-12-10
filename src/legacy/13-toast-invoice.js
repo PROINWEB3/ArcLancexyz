@@ -116,7 +116,31 @@ function ensureInvoiceResolveEl() {
   return el;
 }
 
+// A new invoice that reuses a number already saved in this browser is allowed, but the freelancer is warned:
+// two invoices with the same number, amount, token and wallet get the same invoice ID, so only one can be paid through the contract.
+function hasInvoiceNumber(number) {
+  const n = String(number || '').trim().toLowerCase();
+  if (!n || typeof WalletState === 'undefined') return false;
+  return WalletState.getInvoices().some((i) => String(i.number || '').trim().toLowerCase() === n);
+}
+
+function updateInvoiceNumberWarning() {
+  const input = document.getElementById('inv-number');
+  if (!input) return;
+  let note = document.getElementById('inv-number-warning');
+  if (!hasInvoiceNumber(input.value)) { if (note) note.remove(); return; }
+  if (!note) {
+    note = document.createElement('div');
+    note.id = 'inv-number-warning';
+    note.setAttribute('role', 'alert');
+    note.style.cssText = 'font-size:12px;color:var(--yellow);margin-top:6px;line-height:1.5';
+    input.insertAdjacentElement('afterend', note);
+  }
+  note.textContent = `An invoice numbered ${input.value.trim()} is already saved in this browser. Use a new number if you can: two invoices with the same number, amount and wallet cannot both be paid through the invoice contract.`;
+}
+
 function updatePayLinkPreview() {
+  updateInvoiceNumberWarning();
   const rawTyped = document.getElementById('inv-username')?.value?.trim() || '';
   const typed = rawTyped.replace(/\s+/g,'-').toLowerCase();
   const entered = document.getElementById('inv-addr')?.value?.trim() || '';
@@ -465,4 +489,4 @@ function downloadSavedInvoicePDF(idx) {
 }
 window.downloadSavedInvoicePDF = downloadSavedInvoicePDF;
 
-publish({ activeToasts, showToast, LocalRates, formatLocal, updateLocalCurrencies, updateInvLocalCurrency, updatePayLinkPreview, copyPayLink, downloadInvoicePDF, downloadSavedInvoicePDF });
+publish({ hasInvoiceNumber, updateInvoiceNumberWarning, activeToasts, showToast, LocalRates, formatLocal, updateLocalCurrencies, updateInvLocalCurrency, updatePayLinkPreview, copyPayLink, downloadInvoicePDF, downloadSavedInvoicePDF });

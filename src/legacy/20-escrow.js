@@ -24,6 +24,7 @@ const es = {
   detailKey: null, detail: null, detailErr: '',
   has1: false, has2: false, deployed: null, arbiter: '', claims: { USDC: 0n, EURC: 0n },
   busy: false, msg: '', msgKind: 'info', lastTx: '',
+  approvedFor: '', // token and total that were just approved: the button then says "Create escrow and deposit"
   form: { freelancer: '', token: 'USDC', title: '', days: '14', invoice: '', agent: '', milestones: [{ amount: '', description: '' }] },
 };
 const blankForm = () => ({ freelancer: '', token: 'USDC', title: '', days: '14', invoice: '', agent: '', milestones: [{ amount: '', description: '' }] });
@@ -124,6 +125,8 @@ function submitMilestoneAction(fnName, index, extra, okText) {
   });
 }
 
+const approvalKey = (f, total) => `${f.token}:${total}`;
+
 function validateForm() {
   const f = es.form; const errs = [];
   if (!isAddr(f.freelancer)) errs.push('Enter a valid freelancer address.');
@@ -157,6 +160,7 @@ async function createEscrowFlow() {
     const allowance = await allowanceOf(token, ESCROW_V2_ADDRESS);
     if (allowance < total) {
       es.lastTx = await approveExact(token, ESCROW_V2_ADDRESS, total, (t) => setMsg(`Step 1 of 2: approve ${f.token}. ${t}`));
+      es.approvedFor = approvalKey(f, total);
       setMsg('Approved. Now press "Create escrow and deposit".', 'ok');
       return;
     }
@@ -164,6 +168,7 @@ async function createEscrowFlow() {
     const data = encodeCreateEscrowV2({ freelancer: f.freelancer, token, title: f.title.trim(), milestones, deliveryDays: Number(f.days), invoiceRef: f.invoice.trim() ? invoiceRefOf(f.invoice) : ZERO_REF, linkAgent: Boolean(agentText), agentId: agentText ? BigInt(agentText) : 0n });
     es.lastTx = await runArcTx(ESCROW_V2_ADDRESS, data, (t) => setMsg(`Step 2 of 2: deposit. ${t}`));
     setMsg('Escrow created and funded.', 'ok');
+    es.approvedFor = '';
     es.form = blankForm();
     es.view = 'list'; es.tab = 'client';
     WalletState.triggerChainSync();
@@ -250,7 +255,7 @@ function formHtml() {
       <div class="info-row"><span class="k">Review window</span><span class="v">${REVIEW_WINDOW_DAYS} days after delivery</span></div></div>
     ${errs.length && (f.freelancer || f.title) ? `<div style="font-size:11px;color:var(--text2);margin-top:8px">${esc(errs[0])}</div>` : ''}
     ${msgHtml()}
-    <button type="button" class="tx-btn tx-btn-yellow" data-es-create="1" style="margin-top:14px" ${es.busy ? 'disabled' : ''}>${!WalletState.connected() ? 'Connect Wallet' : es.busy ? '<div class="spinner"></div> Working…' : `Approve ${f.token}, then deposit`}</button></div>`;
+    <button type="button" class="tx-btn tx-btn-yellow" data-es-create="1" style="margin-top:14px" ${es.busy ? 'disabled' : ''}>${!WalletState.connected() ? 'Connect Wallet' : es.busy ? '<div class="spinner"></div> Working…' : es.approvedFor === approvalKey(f, total) ? 'Create escrow and deposit' : `Approve ${f.token}, then deposit`}</button></div>`;
 }
 
 function timelineStep(state, n, title, detail) {

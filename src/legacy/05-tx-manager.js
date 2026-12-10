@@ -346,6 +346,8 @@ const TxManager = (() => {
       addr = res.address;
     }
 
+    if (typeof hasInvoiceNumber === 'function' && hasInvoiceNumber(number)) showToast(`Warning: an invoice numbered ${number} is already saved in this browser. Both can be created, but only one of them can be paid through the invoice contract if the amount and wallet are the same.`);
+
     _guards['invoice'] = true;
     const base = 'CREATE INVOICE';
     try {
