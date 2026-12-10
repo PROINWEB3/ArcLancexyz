@@ -117,13 +117,14 @@ function updateSendLocalCurrency() {
 
 // 7. Routing for Pay Link and invoice links: /pay/<name-or-address>/<amount>/<service>
 // An invoice-bound link (?inv=INV-001) pays through the invoice contract so the invoice is marked Paid onchain.
-let pendingRouteInvoice = null;
 let currentPayLinkInvoice = null;
 
 async function handleHashPaymentRouting() {
   const link = parsePayPath(window.location.pathname, window.location.hash, window.location.search);
   if (!link) return;
-  pendingRouteInvoice = link.invoice ? { ...link.invoice, amountText: link.amountText } : null;
+  // The invoice terms travel with every open call below. Nothing is kept in shared state between the routing step
+  // and the modal, so running the routing step again (or wallet connection) cannot drop the binding.
+  const routeInvoice = link.invoice ? { ...link.invoice, amountText: link.amountText } : null;
 
   if (isRegistryConfigured()) {
     const isDirectAddress = /^0x[0-9a-fA-F]{40}$/.test(link.target);
@@ -148,6 +149,7 @@ async function handleHashPaymentRouting() {
         openPayLinkPayerView(res.address, link.amount, link.label, res.name, {
           onChain: true,
           shortAddress: res.shortAddress,
+          invoice: routeInvoice,
         });
       }, 100);
       return;
@@ -174,6 +176,7 @@ async function handleHashPaymentRouting() {
         openPayLinkPayerView(res.address, link.amount, link.label, res.name, {
           onChain: true,
           shortAddress: res.shortAddress,
+          invoice: routeInvoice,
         });
       }, 100);
       return;
@@ -183,7 +186,7 @@ async function handleHashPaymentRouting() {
       setTimeout(() => showToast('This link has no amount. Ask the sender for a link with an amount.'), 100);
       return;
     }
-    setTimeout(() => openPayLinkPayerView(link.target, link.amount, link.label, ''), 100);
+    setTimeout(() => openPayLinkPayerView(link.target, link.amount, link.label, '', { invoice: routeInvoice }), 100);
     return;
   }
 
@@ -196,7 +199,7 @@ async function handleHashPaymentRouting() {
     if (!walletAddress) { setTimeout(() => showToast('This username is not known on this device. Ask the sender for a link with a wallet address.'), 500); return; }
   }
   if (!(link.amount > 0)) { setTimeout(() => showToast('This link has no amount. Ask the sender for a link with an amount.'), 500); return; }
-  setTimeout(() => openPayLinkPayerView(walletAddress, link.amount, link.label, displayName), 500);
+  setTimeout(() => openPayLinkPayerView(walletAddress, link.amount, link.label, displayName, { invoice: routeInvoice }), 500);
 }
 
 // 8. Open Payer Modal View
@@ -206,8 +209,7 @@ let currentPayLinkService = '';
 let currentPayLinkBlocked = false;
 
 function openPayLinkPayerView(walletAddress, amount, service, displayName, meta = {}) {
-  currentPayLinkInvoice = invoicePayReady() ? pendingRouteInvoice : null;
-  pendingRouteInvoice = null;
+  currentPayLinkInvoice = invoicePayReady() && meta && meta.invoice ? meta.invoice : null;
   currentPayLinkBlocked = Boolean(meta && meta.blocked);
   currentPayLinkWalletAddress = currentPayLinkBlocked ? '' : walletAddress;
   currentPayLinkAmount = amount || 0;

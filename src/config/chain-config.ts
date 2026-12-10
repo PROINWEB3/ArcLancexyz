@@ -54,7 +54,8 @@ export const ARC: ArcConfig = {
   explorerUrl: 'https://explorer.testnet.arc.io',
   altExplorerUrl: 'https://testnet.arcscan.app',
   faucetUrl: 'https://faucet.circle.com',
-  nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
+  // Arc's native gas asset is USDC with 18 decimals (docs.arc.io/arc/references/connect-to-arc.md, testnet chain definition).
+  nativeCurrency: { name: 'USDC', symbol: 'USDC', decimals: 18 },
   cctpDomain: 26,
   tokens: {
     USDC: '0x3600000000000000000000000000000000000000',

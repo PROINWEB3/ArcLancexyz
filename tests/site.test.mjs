@@ -172,7 +172,7 @@ async function mount({ url = 'https://localhost/', walletChain = '0x4cef52', rat
         if (chain.noArc) throw Object.assign(new Error('Unrecognized chain'), { code: 4902 });
         chain.id = '0x4cef52'; return null;
       }
-      if (method === 'wallet_addEthereumChain') { chain.id = '0x4cef52'; chain.noArc = false; return null; }
+      if (method === 'wallet_addEthereumChain') { chain.addChainParams = params[0]; chain.id = '0x4cef52'; chain.noArc = false; return null; }
       if (method === 'personal_sign') return '0x' + 'ab'.repeat(65);
       if (method === 'eth_sendTransaction') { if (chain.rejectNext) { chain.rejectNext = false; throw Object.assign(new Error('User rejected the request.'), { code: 4001 }); } chain.sent.push(params[0]); return '0x' + String(chain.sent.length).padStart(64, 'd'); }
       return rpc(method, params);
@@ -223,6 +223,11 @@ test('wrong network: one-click switch, falling back to adding Arc Testnet', asyn
   assert.ok(await t.until(() => t.D.getElementById('wrongNetNotice').style.display === 'none', 6000), 'notice hides after switching');
   const i = t.chain.methods.indexOf('wallet_switchEthereumChain'); const j = t.chain.methods.indexOf('wallet_addEthereumChain');
   assert.ok(i >= 0 && j > i, `switch first, add as fallback: ${t.chain.methods.join(',')}`);
+  // Arc's gas asset is USDC with 18 decimals (docs.arc.io/arc/references/connect-to-arc.md). The wallet must not be told "ETH".
+  const added = t.chain.addChainParams;
+  assert.equal(added.chainId, '0x4CEF52');
+  assert.deepEqual(JSON.parse(JSON.stringify(added.nativeCurrency)), { name: 'USDC', symbol: 'USDC', decimals: 18 });
+  assert.deepEqual(JSON.parse(JSON.stringify(added.rpcUrls)), ['https://rpc.testnet.arc.io']);
 });
 
 test('send: rejects the zero address and bad checksums, shows a summary, cancel sends nothing', async () => {
@@ -317,6 +322,69 @@ test('opening a /pay/<address>/<amount>/<label> URL shows the payment view', asy
   assert.ok(await t.until(() => t.D.getElementById('paylink-modal')?.classList.contains('visible'), 4000), 'payer modal opens');
   assert.equal(t.text('#pl-modal-amount'), '25.00 USDC');
   assert.match(t.text('#pl-modal-service'), /Logo Design/);
+});
+
+// An invoice pay link must stay bound to its invoice after the client connects a wallet (the payment goes through
+// ArcLanceInvoicePay, so the freelancer's invoice is marked Paid). Regression: the binding used to be lost on connect.
+test('invoice pay link keeps its invoice through wallet connection and pays through the invoice contract', async () => {
+  const INVOICE_PAY = '0xc449aa97457daeb15f2b34c73657b55dbf248342';
+  const t = await mount({ url: `https://localhost/pay/${ME}/25/INV-100?inv=INV-100` });
+  assert.ok(await t.until(() => t.D.getElementById('paylink-modal')?.classList.contains('visible'), 4000), 'payer modal opens');
+  assert.equal(t.text('#pl-modal-service'), 'for invoice INV-100');
+  assert.equal(t.D.getElementById('pl-modal-token').disabled, true, 'token is fixed by the invoice');
+  await t.connect();
+  await sleep(1200); // let every delayed routing step run
+  assert.equal(t.text('#pl-modal-service'), 'for invoice INV-100', 'still bound to the invoice after connecting');
+  assert.equal(t.D.getElementById('pl-modal-token').disabled, true, 'token still fixed after connecting');
+  assert.equal(t.text('#pl-modal-amount'), '25.00 USDC');
+  t.D.getElementById('plModalPayBtn').click();
+  assert.ok(await t.until(() => t.chain.sent.length >= 1, 6000), 'a transaction is sent');
+  assert.equal(t.chain.sent[0].to.toLowerCase(), USDC.toLowerCase(), 'step 1 approves the token');
+  assert.ok(t.chain.sent[0].data.startsWith('0x095ea7b3'), 'step 1 is an exact approval');
+  assert.ok(t.chain.sent[0].data.toLowerCase().includes(INVOICE_PAY.slice(2)), 'the spender is the invoice contract');
+  assert.ok(await t.until(() => t.chain.sent.length >= 2, 8000), 'a second transaction is sent');
+  assert.equal(t.chain.sent[1].to.toLowerCase(), INVOICE_PAY, 'step 2 pays through the invoice contract');
+  assert.ok(!t.chain.sent.some((s) => s.data.startsWith('0xa9059cbb')), 'no plain token transfer');
+});
+
+test('escrow form: after the approval the button says "Create escrow and deposit", and it follows the amount', async () => {
+  const t = await mount();
+  t.W.confirm = () => true;
+  await t.connect();
+  await t.W.navigate('escrow'); await sleep(800);
+  t.D.querySelector('[data-es-new]').click(); await sleep(300);
+  const field = (sel, v) => { const el = t.D.querySelector(sel); el.value = v; el.dispatchEvent(new t.W.Event('input', { bubbles: true })); };
+  field('[data-es-f="freelancer"]', OTHER); field('[data-es-f="title"]', 'Website redesign');
+  field('[data-es-m="0"][data-k="amount"]', '10'); field('[data-es-m="0"][data-k="description"]', 'Homepage and two pages');
+  const btn = () => t.text('[data-es-create]');
+  assert.equal(btn(), 'Approve USDC, then deposit', 'before approving');
+  t.D.querySelector('[data-es-create]').click();
+  assert.ok(await t.until(() => t.chain.sent.length === 1, 6000), 'the approval is sent');
+  assert.ok(t.chain.sent[0].data.startsWith('0x095ea7b3'), 'it is an approval');
+  assert.ok(await t.until(() => btn() === 'Create escrow and deposit', 6000), `the button matches the next step, got "${btn()}"`);
+  assert.match(t.text('#page-escrow'), /Now press "Create escrow and deposit"/, 'the message names the same button');
+  field('[data-es-m="0"][data-k="amount"]', '12');
+  assert.equal(btn(), 'Approve USDC, then deposit', 'a different amount needs a new approval');
+});
+
+test('a new invoice that reuses a saved invoice number shows a warning, and is still allowed', async () => {
+  const t = await mount();
+  await t.connect();
+  t.W.WalletState.addInvoice({ number: 'INV-9', client: 'Acme', desc: 'Logo', amount: '25', status: 'pending', walletAddr: OTHER });
+  await t.W.navigate('invoices'); await sleep(300);
+  const num = t.D.getElementById('inv-number');
+  num.value = 'INV-10'; t.W.updatePayLinkPreview();
+  assert.equal(t.D.getElementById('inv-number-warning'), null, 'a new number: no warning');
+  num.value = ' inv-9 '; t.W.updatePayLinkPreview();
+  assert.match(t.text('#inv-number-warning'), /already saved in this browser/, 'same number (any case, trimmed): warning');
+  num.value = 'INV-11'; t.W.updatePayLinkPreview();
+  assert.equal(t.D.getElementById('inv-number-warning'), null, 'warning goes away when the number is changed');
+  // Creating the duplicate is not blocked: it warns, then asks for the usual signature and saves it.
+  for (const [id, v] of [['inv-client', 'Beta Ltd'], ['inv-number', 'INV-9'], ['inv-amount', '40'], ['inv-desc', 'Site']]) t.D.getElementById(id).value = v;
+  const seen = watchToasts(t);
+  t.W.TxManager.createInvoice();
+  assert.ok(await t.until(() => seen.some((x) => /Warning: an invoice numbered INV-9 is already saved/.test(x)), 3000), 'toast warning: ' + seen.join(' | '));
+  assert.ok(await t.until(() => t.W.WalletState.getInvoices().length === 2, 6000), 'the duplicate is still created');
 });
 
 test('receipt uses the transaction time, not a fixed date', async () => {
