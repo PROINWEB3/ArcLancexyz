@@ -1,0 +1,26 @@
+{
+  "language": "Solidity",
+  "sources": {
+    "contracts/UsernameRegistry.sol": {
+      "content": "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.20;\n\n/// @title UsernameRegistry\n/// @notice Permissionless on-chain username registry for ArcLance on Arc Testnet.\n/// @dev Maps lowercase names (3-20 chars: a-z, 0-9, internal hyphens) to a single wallet address and back.\n///      No admin/owner powers, no upgradeability, no fees, and no funds held.\ncontract UsernameRegistry {\n    error InvalidName();\n    error NameReserved();\n    error NameTaken();\n    error AlreadyHasName();\n    error NoNameRegistered();\n\n    event NameRegistered(address indexed owner, string name);\n    event NameReleased(address indexed owner, string name);\n\n    mapping(string => address) private _ownerOf;\n    mapping(address => string) private _nameOf;\n    mapping(string => bool) private _reserved;\n\n    constructor() {\n        _reserved[\"arc\"] = true;\n        _reserved[\"circle\"] = true;\n        _reserved[\"usdc\"] = true;\n        _reserved[\"eurc\"] = true;\n        _reserved[\"admin\"] = true;\n        _reserved[\"support\"] = true;\n        _reserved[\"arclance\"] = true;\n    }\n\n    /// @notice Register an available username for msg.sender. One name per wallet.\n    function register(string calldata name) external {\n        _validateName(name);\n        if (_reserved[name]) revert NameReserved();\n        if (_ownerOf[name] != address(0)) revert NameTaken();\n        if (bytes(_nameOf[msg.sender]).length != 0) revert AlreadyHasName();\n\n        _ownerOf[name] = msg.sender;\n        _nameOf[msg.sender] = name;\n\n        emit NameRegistered(msg.sender, name);\n    }\n\n    /// @notice Release the caller's currently registered username so it becomes free again.\n    function release() external {\n        string memory current = _nameOf[msg.sender];\n        if (bytes(current).length == 0) revert NoNameRegistered();\n\n        delete _ownerOf[current];\n        delete _nameOf[msg.sender];\n\n        emit NameReleased(msg.sender, current);\n    }\n\n    /// @notice Resolve a username to its owner address (returns address(0) if free).\n    function resolve(string calldata name) external view returns (address) {\n        return _ownerOf[name];\n    }\n\n    /// @notice Return the username registered to `account` (returns \"\" if none).\n    function nameOf(address account) external view returns (string memory) {\n        return _nameOf[account];\n    }\n\n    /// @notice Check whether a name is on the constructor's reserved list.\n    function isReserved(string calldata name) external view returns (bool) {\n        return _reserved[name];\n    }\n\n    function _validateName(string calldata name) internal pure {\n        bytes memory b = bytes(name);\n        uint256 len = b.length;\n        if (len < 3 || len > 20) revert InvalidName();\n        if (b[0] == 0x2d || b[len - 1] == 0x2d) revert InvalidName();\n\n        for (uint256 i = 0; i < len; ) {\n            bytes1 ch = b[i];\n            bool isLower = (ch >= 0x61 && ch <= 0x7a); // a-z\n            bool isDigit = (ch >= 0x30 && ch <= 0x39); // 0-9\n            bool isHyphen = (ch == 0x2d);              // -\n            if (!isLower && !isDigit && !isHyphen) revert InvalidName();\n            unchecked {\n                ++i;\n            }\n        }\n    }\n}\n"
+    }
+  },
+  "settings": {
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "evmVersion": "cancun",
+    "outputSelection": {
+      "*": {
+        "*": [
+          "abi",
+          "evm.bytecode",
+          "evm.deployedBytecode",
+          "evm.methodIdentifiers",
+          "metadata"
+        ]
+      }
+    }
+  }
+}
