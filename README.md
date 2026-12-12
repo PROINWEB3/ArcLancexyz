@@ -31,7 +31,6 @@ Copy `.env.example` to `.env`. Every variable is optional.
 
 - `VITE_ESCROW_ADDRESS`: address of the milestone escrow contract on Arc Testnet. While empty, the Escrow page shows "Contract not deployed on this network".
 - `VITE_P2P_ADDRESS`: address of the P2P contract on Arc Testnet. While empty, the P2P page shows "Contract not deployed on this network".
-- `VITE_USERNAME_REGISTRY_ADDRESS` (optional): overrides the username registry. While empty, the app uses the verified registry `0x18B54eCC8D05Da7DD07F4E812063fE739fC8016F` on Arc Testnet. Set it to `none` to turn the registry off, so usernames stay in this browser only.
 - `VITE_INVOICE_PAY_ADDRESS`, `VITE_ESCROW_V2_ADDRESS` (optional): override the live Arc Testnet addresses of the invoice payment and escrow v2 contracts.
 - `VITE_CLIENT_KEY`, `VITE_CLIENT_URL` (optional): Circle passkey wallet. While the key is empty the "Pay without a wallet app" option stays hidden. The key's Allowed Domain and the Console passkey Domain Name must both be the site hostname.
 - `VITE_ONRAMP_ENABLED`, `VITE_ONRAMP_WIDGET_BASE_URL` (optional): show the card purchase button (Circle sandbox on testnet).
@@ -39,20 +38,6 @@ Copy `.env.example` to `.env`. Every variable is optional.
 - `STABLEFX_API_KEY` (optional, server-side only): Circle StableFX sandbox key, format `TEST_API_KEY:<id>:<secret>`. Enables the Swap page. `STABLEFX_ENV` (optional): only `sandbox` is accepted.
 - `AI_API_KEY`, `AI_API_URL`, `AI_MODEL` (optional, server-side only): enable the AI service for the assistant. Never prefixed with `VITE_`.
 - `PRIVATE_KEY`, `ARBITER_ADDRESS`, `OWNER_ADDRESS`, `USDC_ADDRESS`, `EURC_ADDRESS`, `ARC_TESTNET_RPC_URL` (optional): used only by the contract deploy script, never by the app.
-
-### Contracts on Arc Testnet
-
-All five contracts are verified on the Arc Testnet explorer (full match). The compiler settings, constructor arguments and Standard JSON inputs are in [`verification/VERIFY.md`](verification/VERIFY.md).
-
-| Contract | Explorer link | Status |
-| --- | --- | --- |
-| UsernameRegistry | [0x18B54e…016F](https://explorer.testnet.arc.io/address/0x18B54eCC8D05Da7DD07F4E812063fE739fC8016F) | current |
-| ArcLanceInvoicePay | [0xc449…8342](https://explorer.testnet.arc.io/address/0xc449aa97457daeb15f2b34c73657b55dbf248342) | current |
-| ArcLanceEscrowV2 | [0x957a…950a](https://explorer.testnet.arc.io/address/0x957ad62cffe6038845a09506b18452320544950a) | current |
-| ArcLanceEscrow (old) | [0xae2e…8c61](https://explorer.testnet.arc.io/address/0xae2eca889198f06b808a043430e94bf062d38c61) | legacy, kept for existing data |
-| ArcLanceP2P | [0xc1fe…cb4e](https://explorer.testnet.arc.io/address/0xc1fe0448bfbdfaf1beace88f3a4b6275c2afcb4e) | legacy, kept for existing data |
-
-What is public: P2P, escrow and invoice payments write only addresses, amounts, salted hashes, fixed category codes and neutral labels. P2P payment details are kept in the seller's browser storage and sent to the buyer outside ArcLance (copy and paste). Usernames are recorded on-chain, and the username to address link is public and permanent. The Receive QR code is drawn by api.qrserver.com (it receives the wallet address and the visitor's IP address) until it is replaced with a QR made in the browser. The 8 early P2P ads contain test text that stays public on-chain; a P2P v2 contract is planned (`docs/p2p-v2-design.md`).
 
 ### Smart contracts (Hardhat)
 
