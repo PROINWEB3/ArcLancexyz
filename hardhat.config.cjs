@@ -12,7 +12,7 @@ subtask(TASK_COMPILE_SOLIDITY_GET_SOURCE_PATHS).setAction(async (_args, _hre, ru
   return all.filter((p) => /[\\/]contracts[\\/](ArcLanceEscrow\.sol|ArcLanceP2P\.sol|UsernameRegistry\.sol|interfaces[\\/]IArcLance(Escrow|P2P)\.sol|mocks[\\/][A-Za-z0-9]+\.sol)$/.test(p));
 });
 
-const ARC_TESTNET_RPC_URL = process.env.ARC_TESTNET_RPC_URL || 'https://rpc.testnet.arc.io';
+const ARC_TESTNET_RPC_URL = process.env.ARC_TESTNET_RPC_URL || 'https://rpc.testnet.arc.network';
 
 /** @type import('hardhat/config').HardhatUserConfig */
 module.exports = {
