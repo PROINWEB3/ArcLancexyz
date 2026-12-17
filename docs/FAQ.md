@@ -1,7 +1,7 @@
 # ArcLance FAQ & Platform Facts
 
 ## What is ArcLance?
-ArcLance is a borderless, non-custodial stablecoin payment platform for freelancers, remote contractors, and digital creators, built on Arc Testnet (Chain ID: 5042002). It is built by 𝐇𝐚𝐬𝐧𝐚𝐢𝐧𝐀𝐈⚡ (HasnainAI). It enables self-custodial invoicing, direct peer-to-peer payments, token swaps, multi-chain bridging via Circle CCTP, and Escrow (lock USDC for one order until release or an arbiter decision; testnet only; one order, one amount, no milestones, no guaranteed protection).
+ArcLance is a borderless, non-custodial stablecoin payment platform for freelancers, remote contractors, and digital creators, built on Arc Testnet (Chain ID: 5042002). It is built by 𝐇𝐚𝐬𝐧𝐚𝐢𝐧𝐀𝐈⚡ (HasnainAI). It enables self-custodial invoicing, direct peer-to-peer payments, token swaps, multi-chain bridging via Circle CCTP, and Escrow (milestones with a 10-day review window and one arbiter for disputes; testnet only; no guaranteed protection).
 
 ## Networks & Tokens
 - **Chain:** Arc Testnet (Chain ID: 5042002). Mainnet is planned.
@@ -35,14 +35,14 @@ ArcLance is a borderless, non-custodial stablecoin payment platform for freelanc
    - Burns tokens on the source testnet and mints native tokens on the destination testnet.
    - Supports USDC across 12 testnets and EURC between supported chains.
 6. **Escrow (Testnet Demo):**
-   - Locks USDC for a single order (one order, one amount, no milestones, no guaranteed protection) on Arc Testnet.
-   - Released by client approval, auto-release delay, or single arbiter decision upon dispute.
+   - Locks USDC or EURC for a job split into 1 to 5 milestones. After the freelancer marks a milestone delivered, the client has 10 days to approve or dispute. If the client does nothing, the freelancer can claim the payment after the 10 days. If the freelancer never delivers by the deadline set when the escrow was created, the client can take that milestone back. Disputes are decided by one arbiter; if nobody decides within 30 days, anyone can split the amount 50/50. When all milestones are finished, the result can be written to the freelancer's ERC-8004 profile (jobs of 5 USDC or more, when the client entered the freelancer's profile number). No guaranteed protection; testnet only.
    - Only neutral labels (for example "Escrow job", "Milestone 1"), amounts, addresses and hashes go on-chain. The real title, descriptions and delivery notes stay off-chain in the browser, and dispute reasons are fixed category codes.
 7. **P2P Trading:**
    - Peer-to-peer fiat-to-USDC exchange with local payment methods across Pakistan (PKR), India (INR), Bangladesh (BDT), and Nigeria (NGN).
    - Contract holds USDC in escrow until seller confirms payment receipt.
    - Payment details are NOT written on-chain. Only a salted hash is. The seller keeps the details in the browser and sends them to the buyer directly (copy and paste); the buyer's page checks them against the hash. Buyer references and dispute reasons are fixed codes.
    - The 8 early P2P ads contain test text that stays public on-chain; a P2P v2 contract is planned (docs/p2p-v2-design.md).
+   - P2P on this testnet contract is experimental. After an order is marked paid there is no timeout. Disputes are decided by one arbiter. P2P v2 is planned.
 
 ## Wallet says "HTTP request failed" or "Failed to fetch"?
 - **What it means:** your wallet could not reach the RPC address it has saved for Arc Testnet. This usually happens when Arc Testnet was added to the wallet by hand with an old address (the old Arc RPC host on the `.network` domain no longer exists). ArcLance itself uses working endpoints, but your wallet uses its own saved one.

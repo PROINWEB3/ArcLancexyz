@@ -280,7 +280,7 @@ const TxManager = (() => {
         }
       }
     }
-    if (!recipient) { showToast('Enter a recipient address or a username saved in this browser'); return; }
+    if (!recipient) { showToast(isRegistryConfigured() ? 'Enter a recipient address or a registered @username' : 'Enter a recipient address or a username saved in this browser'); return; }
     { const v = validateRecipient(recipient); if (!v.ok) { showToast(v.reason); return; } }
     if (amount <= 0) { showToast('Enter an amount'); return; }
     

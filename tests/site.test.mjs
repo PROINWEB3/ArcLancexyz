@@ -72,7 +72,7 @@ test('docs facts: RPC, bridge rows, rates, username tab, disclaimers', () => {
   assert.ok(!/PKR 278|INR 83\.5|BDT 110|NGN 1,?600|\$1\.08/.test(rawHtml), 'hard-coded rates removed');
   assert.ok(rawHtml.includes('Rates move daily. Check Binance P2P for current prices.'));
   assert.ok(rawHtml.includes('Send & Receive → Username tab'));
-  assert.ok(rawHtml.includes('Last verified: 28 October 2026'));
+  assert.ok(rawHtml.includes('Last verified: 17 December 2026'));
   assert.ok(rawHtml.includes('Rules on crypto differ by country. Check your local regulations. This is not financial advice.'));
   assert.ok(rawHtml.includes('href="https://docs.arc.io"'));
 });
@@ -1029,7 +1029,7 @@ test('home guest view: 3-step block when disconnected, stat cards when connected
 const P2P_ADDR = '0xc1fe0448bfbdfaf1beace88f3a4b6275c2afcb4e';
 const ESCROW_V1_ADDR = '0xae2eca889198f06b808a043430e94bf062d38c61';
 const ESCROW_V2_ADDR = '0x957ad62cffe6038845a09506b18452320544950a';
-const SECRET_DETAILS = 'Hasnain 03000698887 JazzCash';
+const SECRET_DETAILS = 'TestSeller 03000000000 JazzCash';
 const SECRET_IBAN = 'PK36SCBL0000001123456702';
 
 let abisPromise;
@@ -1128,14 +1128,14 @@ test('privacy P2P: the details never leave the browser. Only a salted hash is se
   assert.ok(await t.until(() => t.chain.sent.length === 1, 6000), 'the ad is published');
   const tx = t.chain.sent[0];
   assert.equal(tx.to.toLowerCase(), P2P_ADDR);
-  assertCalldataClean(A, tx.data, [SECRET_DETAILS, 'Hasnain', '03000698887', 'JazzCash']);
+  assertCalldataClean(A, tx.data, [SECRET_DETAILS, 'TestSeller', '03000000000', 'JazzCash']);
   const { args } = A.decodeFunctionData({ abi: A.P2P_ABI, data: tx.data });
   assert.match(args[0].paymentDetails, /^0x[0-9a-f]{64}$/, 'the only text field is a hash');
   const stored = JSON.parse(t.W.localStorage.getItem('arclance_p2p_private'));
   const rec = stored[args[0].paymentDetails];
   assert.equal(rec.details, SECRET_DETAILS, 'the seller keeps the details in this browser');
   assert.equal(A.commitDetails(rec.details, rec.salt), args[0].paymentDetails, 'the hash is keccak256("arclance-p2p-v1" + salt + details)');
-  assert.ok(!t.W.location.href.includes('Hasnain') && !t.W.location.href.includes('0300'), 'nothing in the page address');
+  assert.ok(!t.W.location.href.includes('TestSeller') && !t.W.location.href.includes('0300'), 'nothing in the page address');
   assert.equal(t.D.querySelector('[data-p-ff="details"]')?.value ?? '', '', 'the form is cleared after publishing');
 });
 
@@ -1154,7 +1154,7 @@ test('privacy P2P: old ads are archived. Their text is never shown, and only the
   await openP2P(t);
   await t.until(() => /Marketplace/.test(t.text('#p2p-root')), 4000); await sleep(600);
   let page = t.D.getElementById('p2p-root').innerHTML;
-  assert.ok(!page.includes('Hasnain') && !page.includes('03000698887') && !page.includes(SECRET_IBAN) && !page.includes('Someone Else'), 'marketplace shows no old text');
+  assert.ok(!page.includes('TestSeller') && !page.includes('03000000000') && !page.includes(SECRET_IBAN) && !page.includes('Someone Else'), 'marketplace shows no old text');
   assert.equal(t.D.querySelectorAll('[data-p-take]').length + t.D.querySelectorAll('[data-p-cancelad]').length, 1, 'only the hash-only ad is listed');
   t.D.querySelector('[data-p-tab="orders"]').click(); await sleep(1200);
   page = t.D.getElementById('p2p-root').innerHTML;
@@ -1162,7 +1162,7 @@ test('privacy P2P: old ads are archived. Their text is never shown, and only the
   assert.match(t.text('#p2p-root'), /Ad #0 · 100 USDC/);
   assert.ok(t.D.querySelector('[data-p-cancelad="0"]'), 'the owner can cancel the old ad');
   assert.equal(t.D.querySelector('[data-p-cancelad="1"]'), null, 'the old ad of somebody else is not shown at all');
-  assert.ok(!page.includes('Hasnain') && !page.includes('03000698887') && !page.includes(SECRET_IBAN) && !page.includes('Someone Else'), 'the archive shows no old text');
+  assert.ok(!page.includes('TestSeller') && !page.includes('03000000000') && !page.includes(SECRET_IBAN) && !page.includes('Someone Else'), 'the archive shows no old text');
 });
 
 test('privacy P2P: the details package is checked against the on-chain hash; wrong or tampered packages are refused', async () => {
@@ -1173,7 +1173,7 @@ test('privacy P2P: the details package is checked against the on-chain hash; wro
   await openP2P(t);
   await t.W.ALP2P.open('0'); await sleep(900);
   assert.ok(t.D.getElementById('p2p-pkg'), 'the buyer sees the paste box');
-  assert.ok(!t.D.getElementById('p2p-root').innerHTML.includes('Hasnain'), 'no details before checking');
+  assert.ok(!t.D.getElementById('p2p-root').innerHTML.includes('TestSeller'), 'no details before checking');
   const paste = async (text) => { t.D.getElementById('p2p-pkg').value = text; t.D.querySelector('[data-p-verify]').click(); await sleep(300); };
   await paste('not a package');
   assert.match(t.text('#p2p-root'), /not a details package/i);
@@ -1183,12 +1183,12 @@ test('privacy P2P: the details package is checked against the on-chain hash; wro
   assert.match(t.text('#p2p-root'), /do not use these details/i, 'a package for another order is refused');
   await paste(A.buildDetailsPackage({ orderId: '0', details: SECRET_DETAILS, salt }));
   assert.match(t.text('#p2p-root'), /Verified: these are the details the seller committed to/);
-  assert.match(t.text('#p2p-root'), /Hasnain 03000698887 JazzCash/, 'verified details are shown');
+  assert.match(t.text('#p2p-root'), /TestSeller 03000000000 JazzCash/, 'verified details are shown');
   const stores = JSON.stringify({ ...t.W.localStorage }) + JSON.stringify({ ...t.W.sessionStorage }) + t.W.location.href;
-  assert.ok(!stores.includes('Hasnain') && !stores.includes('03000698887'), 'the pasted package stays in memory: not in storage, not in the address');
+  assert.ok(!stores.includes('TestSeller') && !stores.includes('03000000000'), 'the pasted package stays in memory: not in storage, not in the address');
   assert.equal(t.chain.sent.length, 0, 'nothing was sent to the chain');
   await t.W.ALP2P.open('0'); await sleep(700);
-  assert.ok(!t.D.getElementById('p2p-root').innerHTML.includes('Hasnain'), 'reopening the order forgets the package');
+  assert.ok(!t.D.getElementById('p2p-root').innerHTML.includes('TestSeller'), 'reopening the order forgets the package');
 });
 
 test('privacy P2P: the ad owner copies the details package from this browser; it is not sent or stored anywhere else', async () => {
@@ -1205,7 +1205,7 @@ test('privacy P2P: the ad owner copies the details package from this browser; it
   assert.equal(pkg.details, SECRET_DETAILS); assert.equal(pkg.orderId, '0');
   assert.equal(A.verifyDetailsPackage(pkg, commit, 0), true);
   assert.equal(t.chain.sent.length, 0, 'copying sends nothing');
-  assert.ok(!t.D.getElementById('p2p-root').innerHTML.includes('Hasnain'), 'the package text is not displayed on the page');
+  assert.ok(!t.D.getElementById('p2p-root').innerHTML.includes('TestSeller'), 'the package text is not displayed on the page');
 });
 
 test('privacy P2P: paid reference and dispute reason are fixed codes, never typed text', async () => {
@@ -1224,7 +1224,7 @@ test('privacy P2P: paid reference and dispute reason are fixed codes, never type
   // dispute: the page asks for a category, never for text
   mockP2P(t, A, { ads: [p2pAd({ owner: OTHER, paymentDetails: A.commitDetails('x', salt) })], orders: [p2pOrder({ buyer: ME, seller: OTHER, status: 1, paidAt: BigInt(NOW() - 30) })], mine: [0] });
   await t.W.ALP2P.open('0'); await sleep(900);
-  let asked = 0; t.W.prompt = () => { asked += 1; return 'my phone is 03000698887'; };
+  let asked = 0; t.W.prompt = () => { asked += 1; return 'my phone is 03000000000'; };
   t.D.querySelector('[data-p-dispute]').click(); await sleep(300);
   assert.equal(asked, 0, 'no free-text prompt');
   assert.ok(t.D.querySelector('[data-p-dcat="payment-not-received"]'), 'a category list is shown');
@@ -1236,11 +1236,11 @@ test('privacy P2P: paid reference and dispute reason are fixed codes, never type
 
 test('privacy P2P: the private export is separate and warned; the invoice backup never contains private details', async () => {
   const A = await loadAbis();
-  const t = await mount({ storage: { arclance_invoices: JSON.stringify([]), arclance_usernames: JSON.stringify({ ali: ME }), arclance_my_username: 'ali', arclance_p2p_private: JSON.stringify({ ['0x' + '11'.repeat(32)]: { details: SECRET_DETAILS, salt: '0x' + '22'.repeat(32), createdAt: 1 } }), arclance_escrow_text: JSON.stringify({ abcd: { title: 'Secret job for Hasnain', milestones: ['call 03000698887'] } }) } });
+  const t = await mount({ storage: { arclance_invoices: JSON.stringify([]), arclance_usernames: JSON.stringify({ ali: ME }), arclance_my_username: 'ali', arclance_p2p_private: JSON.stringify({ ['0x' + '11'.repeat(32)]: { details: SECRET_DETAILS, salt: '0x' + '22'.repeat(32), createdAt: 1 } }), arclance_escrow_text: JSON.stringify({ abcd: { title: 'Secret job for TestSeller', milestones: ['call 03000000000'] } }) } });
   let blob; t.W.URL.createObjectURL = (b) => { blob = b; return 'blob:test'; }; t.W.URL.revokeObjectURL = () => {};
   t.D.getElementById('backup-export').click();
   const text = await new Promise((res) => { const r = new t.W.FileReader(); r.onload = () => res(r.result); r.readAsText(blob); });
-  assert.ok(!text.includes('Hasnain') && !text.includes('03000698887') && !text.includes('0x' + '22'.repeat(32)), 'the shared backup file holds no private details or salts');
+  assert.ok(!text.includes('TestSeller') && !text.includes('03000000000') && !text.includes('0x' + '22'.repeat(32)), 'the shared backup file holds no private details or salts');
   // the explicit private export warns first and is its own file
   mockP2P(t, A, {}); await openP2P(t, 'create');
   let asked = ''; t.W.confirm = (m) => { asked = m; return true; };
@@ -1262,7 +1262,7 @@ test('privacy escrow: neutral labels and hashes go on chain, the real title, des
   await t.connect(); t.W.confirm = () => true;
   await t.W.navigate('escrow'); await sleep(900);
   t.D.querySelector('[data-es-new]').click(); await sleep(300);
-  const TITLE = 'Website for Hasnain 03000698887'; const DESC = 'Call 03000698887 after the first draft';
+  const TITLE = 'Website for TestSeller 03000000000'; const DESC = 'Call 03000000000 after the first draft';
   const field = (sel, v) => { const el = t.D.querySelector(sel); el.value = v; el.dispatchEvent(new t.W.Event('input', { bubbles: true })); };
   field('[data-es-f="freelancer"]', OTHER); field('[data-es-f="title"]', TITLE);
   field('[data-es-m="0"][data-k="amount"]', '10'); field('[data-es-m="0"][data-k="description"]', DESC);
@@ -1272,7 +1272,7 @@ test('privacy escrow: neutral labels and hashes go on chain, the real title, des
   assert.ok(await t.until(() => t.chain.sent.length === 1, 8000), 'the escrow is created');
   const tx = t.chain.sent[0];
   assert.equal(tx.to.toLowerCase(), ESCROW_V2_ADDR);
-  assertCalldataClean(A, tx.data, [TITLE, DESC, 'Hasnain', '03000698887']);
+  assertCalldataClean(A, tx.data, [TITLE, DESC, 'TestSeller', '03000000000']);
   const { args } = A.decodeFunctionData({ abi: A.ESCROW_V2_ABI, data: tx.data });
   assert.match(args[2], /^Escrow job [0-9a-f]{16}$/, 'neutral title plus a random tag');
   assert.deepEqual(args[3].map((m) => m.description), ['Milestone 1']);
@@ -1304,12 +1304,12 @@ test('privacy escrow: a delivery note goes on chain as a hash and a dispute as a
   await t.W.navigate('escrow'); await sleep(900);
   // freelancer marks delivered with a note that contains a phone number
   await t.W.ALEscrow.open('2:0'); await sleep(900);
-  const NOTE = 'Files are on my drive, call 03000698887';
+  const NOTE = 'Files are on my drive, call 03000000000';
   t.D.getElementById('es-note-0').value = NOTE;
   assert.match(t.text('#page-escrow'), /Do not enter phone, bank or account numbers here/);
   t.D.querySelector('[data-es-deliver="0"]').click();
   assert.ok(await t.until(() => t.chain.sent.length === 1, 8000));
-  assertCalldataClean(A, t.chain.sent[0].data, [NOTE, '03000698887']);
+  assertCalldataClean(A, t.chain.sent[0].data, [NOTE, '03000000000']);
   const note = A.decodeFunctionData({ abi: A.ESCROW_V2_ABI, data: t.chain.sent[0].data }).args[2];
   assert.match(note, /^0x[0-9a-f]{64}$/, 'only a hash goes on chain');
   const saved = JSON.parse(t.W.localStorage.getItem('arclance_escrow_text'));
@@ -1328,16 +1328,16 @@ test('privacy escrow: a delivery note goes on chain as a hash and a dispute as a
 
 test('privacy invoice payment: the note is empty on chain and the plain invoice number is never sent', async () => {
   const A = await loadAbis();
-  const t = await mount({ url: `https://localhost/pay/${ME}/25/Logo-design?inv=Hasnain-INV-100` });
+  const t = await mount({ url: `https://localhost/pay/${ME}/25/Logo-design?inv=Demo-INV-100` });
   assert.ok(await t.until(() => t.D.getElementById('paylink-modal')?.classList.contains('visible'), 15000));
   await t.connect();
-  assert.ok(await t.until(() => t.D.getElementById('plModalPayBtn') && t.text('#pl-modal-service') === 'for invoice Hasnain-INV-100', 15000), 'the invoice stays bound after connecting');
+  assert.ok(await t.until(() => t.D.getElementById('plModalPayBtn') && t.text('#pl-modal-service') === 'for invoice Demo-INV-100', 15000), 'the invoice stays bound after connecting');
   await sleep(600);
   t.D.getElementById('plModalPayBtn').click();
   assert.ok(await t.until(() => t.chain.sent.length >= 2, 25000), 'approve, then pay');
   const pay = t.chain.sent[1];
   assert.equal(pay.to.toLowerCase(), '0xc449aa97457daeb15f2b34c73657b55dbf248342');
-  assert.ok(!pay.data.toLowerCase().includes(Buffer.from('Hasnain').toString('hex')) && !pay.data.toLowerCase().includes(Buffer.from('INV-100').toString('hex')), 'the invoice number text is not in the calldata');
+  assert.ok(!pay.data.toLowerCase().includes(Buffer.from('TestSeller').toString('hex')) && !pay.data.toLowerCase().includes(Buffer.from('INV-100').toString('hex')), 'the invoice number text is not in the calldata');
   assertCalldataClean(A, pay.data);
   assert.equal(A.decodeFunctionData({ abi: A.parseAbi(['function payInvoice(address payee, address token, uint256 amount, bytes32 ref, string note)']), data: pay.data }).args[4], '', 'the note is empty on chain');
 });
@@ -1348,31 +1348,31 @@ test('privacy Send: the note stays on this device. Calldata is a plain transfer 
   assert.match(t.text('label[for="payNote"]'), /saved on this device only/i);
   assert.match(t.text('#page-payments'), /Do not enter phone, bank or account numbers here/);
   t.D.getElementById('payRecipient').value = OTHER; t.D.getElementById('payAmount').value = '5'; t.D.getElementById('payToken').value = 'USDC';
-  const NOTE = 'Logo for Hasnain, call 03000698887';
+  const NOTE = 'Logo for TestSeller, call 03000000000';
   t.D.getElementById('payNote').value = NOTE;
   const p = t.W.TxManager.sendPayment();
   assert.ok(await t.until(() => t.D.getElementById('sendConfirmOk'), 4000)); t.D.getElementById('sendConfirmOk').click();
   await p; assert.ok(await t.until(() => t.chain.sent.length === 1, 6000));
   const tx = t.chain.sent[0];
-  assert.ok(!(tx.data || '').toLowerCase().includes(Buffer.from('Hasnain').toString('hex')), 'the note is not in the calldata');
+  assert.ok(!(tx.data || '').toLowerCase().includes(Buffer.from('TestSeller').toString('hex')), 'the note is not in the calldata');
   assert.equal((tx.data || '').length, 2 + 2 * 68, 'a plain token transfer: selector, recipient, amount. Room for no text at all');
-  assert.ok(!JSON.stringify(tx).includes('03000698887'), 'nothing of the note in the transaction object');
+  assert.ok(!JSON.stringify(tx).includes('03000000000'), 'nothing of the note in the transaction object');
   assert.equal(t.W.WalletState.getTxHistory()[0].note, NOTE, 'the note is saved in this browser only');
   assert.equal(t.D.getElementById('payNote').value, '', 'and the field is cleared');
 });
 
 test('privacy links: phone, account, IBAN and email text is left out of pay links and the page warns', async () => {
-  assert.equal(buildPayLink(ME, 25, 'Hasnain 03000698887'), `https://arclance.xyz/pay/${ME}/25`, 'a private-looking label is dropped');
-  assert.equal(buildPayLink(ME, 25, 'Logo design', '03000698887'), `https://arclance.xyz/pay/${ME}/25/Logo-design`, 'a private-looking display name is dropped');
+  assert.equal(buildPayLink(ME, 25, 'TestSeller 03000000000'), `https://arclance.xyz/pay/${ME}/25`, 'a private-looking label is dropped');
+  assert.equal(buildPayLink(ME, 25, 'Logo design', '03000000000'), `https://arclance.xyz/pay/${ME}/25/Logo-design`, 'a private-looking display name is dropped');
   assert.equal(buildPayLink(ME, 25, 'Logo', 'ali', 'ali@example.com'), `https://arclance.xyz/pay/${ME}/25/Logo?u=ali`, 'a private-looking invoice number is dropped');
   assert.equal(buildPayLink(ME, 25, SECRET_IBAN), `https://arclance.xyz/pay/${ME}/25`);
   assert.equal(buildPayLink(ME, 25, 'Logo design', 'ali', 'INV-2026-0012'), `https://arclance.xyz/pay/${ME}/25/Logo-design?u=ali&inv=INV-2026-0012`, 'normal labels and invoice numbers are kept');
   const t = await mount();
   assert.match(t.text('#page-paylink'), /Do not enter phone, bank or account numbers here/, 'warning beside the label field');
   await t.connect(); await t.W.navigate('invoices'); await sleep(300);
-  t.D.getElementById('inv-number').value = '03000698887'; t.W.updatePayLinkPreview();
+  t.D.getElementById('inv-number').value = '03000000000'; t.W.updatePayLinkPreview();
   assert.match(t.text('#inv-number-warning'), /looks like a phone, bank or account number/);
-  assert.ok(!t.text('#inv-link-text').includes('03000698887'), 'the link does not carry it');
+  assert.ok(!t.text('#inv-link-text').includes('03000000000'), 'the link does not carry it');
 });
 
 test('privacy profile: a public profile refuses a phone, account number or email', async () => {
@@ -1387,7 +1387,7 @@ test('privacy profile: a public profile refuses a phone, account number or email
   await t.W.navigate('escrow'); await sleep(900);
   t.D.querySelector('[data-es-tab="freelancer"]').click(); await sleep(900);
   assert.match(t.text('#al-profile'), /public on the blockchain\. Do not enter phone, bank or account numbers here/i);
-  t.D.getElementById('al-prof-name').value = 'Hasnain 03000698887'; t.D.getElementById('al-prof-desc').value = 'Logo design';
+  t.D.getElementById('al-prof-name').value = 'TestSeller 03000000000'; t.D.getElementById('al-prof-desc').value = 'Logo design';
   t.D.querySelector('[data-prof="register"]').click(); await sleep(500);
   assert.equal(t.chain.sent.length, 0, 'nothing was sent');
   assert.match(t.text('#al-profile'), /looks like a phone number/i);
@@ -1549,4 +1549,42 @@ test('pay link: the Pay button appears when the wallet connects, even if connect
   assert.match(t.text('#pl-modal-actions'), /CONNECT WALLET/i, 'before connecting');
   await t.connect();
   assert.ok(await t.until(() => t.D.getElementById('plModalPayBtn'), 8000), 'the Pay button replaces the Connect button');
+});
+
+// ---- Delivery 2: wording, texts and tests ----
+const C2_TEXT = 'P2P on this testnet contract is experimental. After an order is marked paid there is no timeout. Disputes are decided by one arbiter. P2P v2 is planned.';
+
+test('wording: the P2P screen shows the experimental warning on every tab and the notice matches the off-chain design', async () => {
+  const A = await loadAbis();
+  const t = await mount();
+  mockP2P(t, A, { ads: [], orders: [], mine: [] });
+  await openP2P(t);
+  assert.ok(t.D.getElementById('p2p-experimental'), 'warning box on the market tab');
+  assert.ok(t.text('#p2p-experimental').includes(C2_TEXT), 'exact warning text');
+  t.D.querySelector('[data-p-tab="create"]').click(); await sleep(900);
+  assert.ok(t.D.getElementById('p2p-experimental'), 'warning box on the create tab');
+  const page = t.text('#p2p-root');
+  assert.ok(/stay in this browser/i.test(page) && /salted hash/i.test(page), 'the notice says details stay in the browser');
+  assert.ok(!/do not use real account details/i.test(page), 'the old contradictory notice is gone');
+});
+
+test('wording: Send asks for an @username when the registry is on, and keeps the browser wording only when it is off', async () => {
+  for (const [registryAddr, expect, forbid] of [['0x18B54eCC8D05Da7DD07F4E812063fE739fC8016F', /registered @username/, /saved in this browser/], [undefined, /saved in this browser/, /registered @username/]]) {
+    const t = await mount(registryAddr ? { registryAddr } : {});
+    await t.connect();
+    const seen = watchToasts(t);
+    t.D.getElementById('payRecipient').value = ''; t.D.getElementById('payAmount').value = '1';
+    t.W.TxManager.sendPayment();
+    assert.ok(await t.until(() => seen.some((m) => /Enter a recipient/.test(m)), 4000), 'a toast asks for a recipient');
+    const msg = seen.find((m) => /Enter a recipient/.test(m));
+    assert.match(msg, expect); assert.doesNotMatch(msg, forbid);
+  }
+});
+
+test('wording: the docs "Last verified" date is the same in the page and in the site config, and it is not the old one', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const cfg = fs.readFileSync(path.join(ROOT, 'src/config/site.ts'), 'utf8');
+  const date = (cfg.match(/docsVerified:\s*'([^']+)'/) || [])[1];
+  assert.ok(date && html.includes(`Last verified: ${date}`), 'index.html and site.ts agree');
+  assert.notEqual(date, '28 October 2026');
 });

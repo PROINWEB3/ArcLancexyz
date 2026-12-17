@@ -18,7 +18,7 @@ export const SITE = {
   /** The Arc Testnet block explorer. */
   explorer: 'https://explorer.testnet.arc.io',
   /** Date the network values, links and addresses shown in Docs were last checked. */
-  docsVerified: '28 October 2026',
+  docsVerified: '17 December 2026',
 } as const
 
 export const SITE_DESCRIPTION =
