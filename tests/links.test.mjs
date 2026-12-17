@@ -119,3 +119,33 @@ test('the AI assistant, its FAQ and the chat function say the same thing', () =>
   }
   assert.ok(read('api/chat.js').includes('https://explorer.testnet.arc.io'), 'chat prompt points to the new explorer');
 });
+
+// ---- Delivery 2: file checks for wording ----
+const C2_SENTENCE = 'P2P on this testnet contract is experimental. After an order is marked paid there is no timeout. Disputes are decided by one arbiter. P2P v2 is planned.';
+
+test('wording: the P2P experimental warning is in the P2P screen config, the docs, the FAQ, the chat prompt and the assistant', () => {
+  for (const f of ['src/config/p2p-countries.ts', 'index.html', 'docs/FAQ.md', 'api/chat.js', 'src/assistant/knowledge.ts']) {
+    assert.ok(read(f).includes(C2_SENTENCE), `${f} has the exact warning`);
+  }
+  for (const f of ['lang-bn', 'lang-hi', 'lang-pcm', 'lang-ur']) {
+    assert.match(read(`src/assistant/${f}.ts`), /P2P v2/, `${f} mentions that P2P v2 is planned`);
+  }
+});
+
+test('wording: no text still describes the old one-order escrow or its auto-release delay', () => {
+  const stale = [/one order, one amount/i, /no milestones/i, /auto-release delay/i, /auto-release time/i, /ऑटो-रिलीज़ की अवधि/, /অটো-রিলিজের সময়/, /آٹو ریلیز کی مدت/];
+  for (const f of ['docs/FAQ.md', 'api/chat.js', 'src/legacy/info-pages.js', 'src/assistant/knowledge.ts', 'src/assistant/lang-bn.ts', 'src/assistant/lang-hi.ts', 'src/assistant/lang-pcm.ts', 'src/assistant/lang-ur.ts']) {
+    const text = read(f);
+    for (const re of stale) assert.ok(!re.test(text), `${f} still has ${re}`);
+  }
+  assert.match(read('docs/FAQ.md'), /1 to 5 milestones[\s\S]*10 days/);
+  assert.match(read('src/assistant/knowledge.ts'), /10 days to \*\*Approve\*\*/);
+});
+
+test('privacy of the tests: no real name or phone number is left in the test files', () => {
+  for (const f of fs.readdirSync(path.join(ROOT, 'tests')).filter((n) => n.endsWith('.mjs'))) {
+    const text = read(`tests/${f}`);
+    assert.ok(!text.includes(('0300069' + '8887')), `${f} has no real phone number`);
+    assert.ok(!new RegExp('Has' + 'nain').test(text), `${f} has no personal name`);
+  }
+});

@@ -116,7 +116,7 @@ test('hostile invoice parameters are refused', () => {
 test('the payment call data is for payInvoice with the exact terms', async () => {
   const { decodeFunctionData } = await import('viem');
   const { INVOICE_PAY_ABI } = await load('src/contracts/invoice-pay-abi.ts', 'invoice-abi');
-  const data = V.encodePayInvoice(terms, 'Invoice INV-001 for Hasnain 03000698887');
+  const data = V.encodePayInvoice(terms, 'Invoice INV-001 for TestSeller 03000000000');
   const d = decodeFunctionData({ abi: INVOICE_PAY_ABI, data });
   assert.equal(d.functionName, 'payInvoice');
   assert.deepEqual(d.args.slice(0, 4), [terms.payee, USDC, terms.amount, terms.ref]);
@@ -160,7 +160,7 @@ test('a challenge token works once for its own address and expires', () => {
   assert.equal(O.tokenValid(secret, PAYEE, t, 1_000_000_000_000 + 6 * 60 * 1000), false, 'expired after 5 minutes');
   assert.equal(O.tokenValid(secret, '0x70997970C51812dc3A010C7d01b50e0d17dc79C8', t, 1_000_000_000_000 + 1000), false, 'bound to the address');
   assert.equal(O.tokenValid('other-secret-other-secret-other', PAYEE, t, 1_000_000_000_000 + 1000), false, 'bound to the server secret');
-  assert.equal(O.tokenValid(secret, PAYEE, t.replace(/.$/, '0'), 1_000_000_000_000 + 1000), false, 'tampered');
+  assert.equal(O.tokenValid(secret, PAYEE, t.slice(0, -1) + (t.slice(-1) === '0' ? '1' : '0'), 1_000_000_000_000 + 1000), false, 'tampered');
   assert.equal(O.tokenValid(secret, PAYEE, '', 1), false);
 });
 
