@@ -6,6 +6,8 @@
 //   key from a browser, so no key is ever used or needed here.
 // - Allowance is handled inside the SDK (permit signature, falling back to approve). We never write approve calls.
 
+import { isWalletRpcError, WALLET_RPC_HELP } from './evm'
+
 export const AK_CHAIN = 'Arc_Testnet' as const
 
 export type AkToken = 'USDC' | 'EURC' | 'cirBTC'
@@ -130,7 +132,7 @@ export function gasShortfall(est: AkEstimate | null, usdcBalance: number, tokenI
     : `Not enough USDC for network fees: Arc pays gas in USDC. You need about ${fmt(gasNeeded)} USDC and have ${fmt(usdcBalance)}. Get test USDC from the Faucet.`
 }
 
-export type AkErrorKind = 'rejected' | 'chain' | 'balance' | 'gas' | 'no-route' | 'minimum' | 'slippage' | 'reverted' | 'network' | 'token' | 'other'
+export type AkErrorKind = 'wallet-rpc' | 'rejected' | 'chain' | 'balance' | 'gas' | 'no-route' | 'minimum' | 'slippage' | 'reverted' | 'network' | 'token' | 'other'
 export interface AkErrorInfo { kind: AkErrorKind; message: string; code: number | null }
 
 function dig(err: unknown, key: string): unknown {
@@ -151,6 +153,7 @@ export function explainAkError(err: unknown): AkErrorInfo {
   const msgRaw = dig(err, 'message')
   const msg = (typeof msgRaw === 'string' ? msgRaw : typeof err === 'string' ? err : '').split('\n')[0] ?? ''
   const walletCode = dig(err, 'code')
+  if (isWalletRpcError(err)) return { kind: 'wallet-rpc', code, message: WALLET_RPC_HELP }
   if (walletCode === 4001 || walletCode === 'ACTION_REJECTED' || code === 1099 || /user rejected|rejected the request|user denied/i.test(msg))
     return { kind: 'rejected', code, message: 'You rejected the request in your wallet. Nothing was swapped.' }
   if (code === 1011 || code === 1001 || /INPUT_CHAIN_SWITCH_REJECTED|INPUT_NETWORK_MISMATCH/.test(name))

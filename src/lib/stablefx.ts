@@ -234,7 +234,7 @@ export async function verifyPermit2(): Promise<boolean> {
   if (permit2Verified !== null) return permit2Verified
   try {
     const data = encodeFunctionData({ abi: PERMIT2_DOMAIN_ABI, functionName: 'DOMAIN_SEPARATOR' })
-    const result = await ethCall(ARC.rpcUrl, ARC.contracts.permit2, data)
+    const result = await ethCall(ARC.rpcUrls, ARC.contracts.permit2, data)
     if (result.length < 66) { permit2Verified = false; return false }
     const onchain = decodeFunctionResult({ abi: PERMIT2_DOMAIN_ABI, functionName: 'DOMAIN_SEPARATOR', data: result as `0x${string}` })
     permit2Verified = onchain.toLowerCase() === EXPECTED_SEPARATOR().toLowerCase()
