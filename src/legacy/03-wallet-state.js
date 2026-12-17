@@ -3,6 +3,7 @@
 import { publish } from './publish.js';
 import { ARC, PEER_CHAINS } from '../config/chain-config';
 import { effectiveStatus } from '../lib/invoice-due';
+import { rpcRequest } from '../lib/evm';
 /* ══════════════════════════════════════
    WALLET STATE — با localStorage persistence
 ══════════════════════════════════════ */
@@ -64,16 +65,8 @@ const WalletState = (() => {
   async function _rpc(provider, method, params) {
     let publicErr = null;
     try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 9000);
-      const resp = await window.fetch(ARC.rpcUrl, {
-        method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctrl.signal,
-        body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params })
-      });
-      clearTimeout(timer);
-      const j = await resp.json();
-      if (j.error) throw new Error(j.error.message || 'RPC error');
-      return j.result;
+      // Arc's public endpoints in order; the next one is tried only after a network error, timeout or 5xx.
+      return await rpcRequest(ARC.rpcUrls, method, params, 9000);
     } catch (e) {
       publicErr = e;
       console.warn(`[ArcLance Web3] Public RPC ${method} failed (${e.message}); falling back to wallet provider`);
@@ -195,13 +188,8 @@ const WalletState = (() => {
     await Promise.all(PEER_CHAINS.map(async (c) => {
       try {
         const data = '0x70a08231' + who.replace('0x','').toLowerCase().padStart(64,'0');
-        const resp = await window.fetch(c.rpcUrl, {
-          method: 'POST', headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_call', params: [{ to: c.usdc, data }, 'latest'] })
-        });
-        const j = await resp.json();
-        if (j.error) throw new Error(j.error.message);
-        const raw = BigInt(j.result && j.result !== '0x' ? j.result : '0x0');
+        const result = await rpcRequest([c.rpcUrl], 'eth_call', [{ to: c.usdc, data }, 'latest'], 10000);
+        const raw = BigInt(result && result !== '0x' ? result : '0x0');
         const base = 10n ** BigInt(c.usdcDecimals);
         _peer[c.key] = { balance: Number(raw / base) + Number(raw % base) / Number(base), error: null };
       } catch (e) {

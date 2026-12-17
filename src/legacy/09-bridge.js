@@ -1,8 +1,9 @@
 // Bridge page: Circle CCTP V2 between Arc Testnet and other testnets (USDC and EURC).
 import { publish } from './publish.js';
-import { ARC, BRIDGE_CHAINS, BRIDGE_TOKENS, CCTPX, getBridgeChain, chainTxUrl, bridgeTokenAddress, tokenRouteSupport } from '../config/chain-config';
+import { ARC, BRIDGE_CHAINS, BRIDGE_TOKENS, CCTPX, getBridgeChain, chainTxUrl, bridgeTokenAddress, tokenRouteSupport, rpcEndpoints } from '../config/chain-config';
 import { esc, $, fmtAmount, netIcon, tokIcon, bindMenu, menuBoxStyle, menuItemStyle, statusBadge } from './lib-ui.js';
-import { toUnits, fromUnits, waitForReceipt, switchWalletChain, walletChainId, shortAddress, errorMessage } from '../lib/evm';
+import { toUnits, fromUnits, waitForReceipt, switchWalletChain, walletChainId, shortAddress } from '../lib/evm';
+import { explainTxError } from './lib-tx.js';
 import {
   encodeApprove, encodeDepositForBurn, encodeReceiveMessage, readBalance, readAllowance,
   getStandardFeeBps, maxFeeFor, minimumBridgeAmount, getAttestation, isNonceUsed, spenderFor, getCctpxQuote, encodeCctpxTransfer,
@@ -271,7 +272,7 @@ async function onPrimary() {
     else if (st.action === 'approve') await doApprove();
     else if (st.action === 'burn') await doBurn();
   } catch (err) {
-    setMsg(errorMessage(err), 'error');
+    setMsg(explainTxError(err, from), 'error');
   } finally {
     br.busy = false; update();
   }
@@ -295,7 +296,7 @@ async function doApprove() {
   const hash = await sendTx({ to: bridgeTokenAddress(from, tok), data: encodeApprove(spenderFor(from, tok), amt) });
   if (typeof showToast === 'function') showToast(`${tok} approval: pending`, { url: chainTxUrl(from, hash), label: 'View on explorer' });
   setMsg(`Approval sent. Waiting for ${from.name} to confirm…`);
-  const receipt = await waitForReceipt(from.rpcUrl, hash);
+  const receipt = await waitForReceipt(rpcEndpoints(from), hash);
   if (!receipt) throw new Error('The approval is still pending. Check the explorer, then try again.');
   if (receipt.status !== 'success') { if (typeof showToast === 'function') showToast(`${tok} approval: failed`, { url: chainTxUrl(from, hash), label: 'View on explorer' }); throw new Error('The approval failed on the network.'); }
   if (typeof showToast === 'function') showToast(`${tok} approved`, { url: chainTxUrl(from, hash), label: 'View on explorer' });
@@ -334,7 +335,7 @@ async function doBurn() {
   br.amount = ''; $('br-amount').value = '';
   renderAll();
   setMsg(`Transfer sent. Waiting for ${from.name} to confirm…`);
-  const receipt = await waitForReceipt(from.rpcUrl, burnTx);
+  const receipt = await waitForReceipt(rpcEndpoints(from), burnTx);
   if (!receipt) { setMsg('Your transfer is still pending. It is saved in Bridge history; press Resume when it confirms.', 'info'); return; }
   if (receipt.status !== 'success') {
     saveBridgeRecord(me(), { ...rec, stage: 'failed', error: 'The burn transaction failed on the network.' });
@@ -401,7 +402,7 @@ async function doMint(id) {
     saveBridgeRecord(rec.sender, { ...rec, stage: 'mint', mintTx: hash });
     if (typeof showToast === 'function') showToast(`Receive on ${to.name}: pending`, { url: chainTxUrl(to, hash), label: 'View on explorer' });
     renderAll();
-    const receipt = await waitForReceipt(to.rpcUrl, hash);
+    const receipt = await waitForReceipt(rpcEndpoints(to), hash);
     if (!receipt) { setMsg('The receive transaction is still pending. Press Resume to check it later.', 'info'); return; }
     if (receipt.status !== 'success') {
       if (typeof showToast === 'function') showToast(`Receive on ${to.name}: failed`, { url: chainTxUrl(to, hash), label: 'View on explorer' });
@@ -416,7 +417,7 @@ async function doMint(id) {
     WalletState.loadPeerBalances(rec.sender);
     WalletState.loadFromChain(rec.sender);
   } catch (err) {
-    setMsg(recoveryNote(rec, 'receive', errorMessage(err), `Press "Receive on ${to.name}" to try again, or Resume in Bridge history.`), 'error');
+    setMsg(recoveryNote(rec, 'receive', explainTxError(err, to), `Press "Receive on ${to.name}" to try again, or Resume in Bridge history.`), 'error');
   } finally {
     br.busy = false; renderAll(); update();
   }
@@ -435,7 +436,7 @@ function resumeTransfer(id) {
 
 async function checkMintTx(rec) {
   const to = chainOf(rec.to);
-  const receipt = await waitForReceipt(to.rpcUrl, rec.mintTx, 15000);
+  const receipt = await waitForReceipt(rpcEndpoints(to), rec.mintTx, 15000);
   if (receipt && receipt.status === 'success') { saveBridgeRecord(rec.sender, { ...rec, stage: 'complete' }); setMsg('That transfer is complete.', 'ok'); }
   else { saveBridgeRecord(rec.sender, { ...rec, stage: 'attestation', mintTx: undefined }); startPolling(rec.id); }
   renderAll();

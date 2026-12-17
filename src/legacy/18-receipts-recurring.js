@@ -2,7 +2,7 @@
 // Ported verbatim from the original single-file index.html.
 import { publish } from './publish.js';
 import { buildPayLink } from './lib-paylink.js';
-import { ARC, arcAltTxUrl } from '../config/chain-config';
+import { ARC, arcTxUrl } from '../config/chain-config';
 import { esc } from './lib-ui.js';
 // ==========================================
 // 1. PAYMENT RECEIPT FUNCTIONS
@@ -37,7 +37,7 @@ window.showReceipt = function(txHash, amount, token, recipient, timestamp, sende
   }
 
   const txLink = document.getElementById('rec-tx');
-  if (has(txHash)) { txLink.href = arcAltTxUrl(txHash); txLink.textContent = String(txHash).slice(0,10) + '...' + String(txHash).slice(-8); }
+  if (has(txHash)) { txLink.href = arcTxUrl(txHash); txLink.textContent = String(txHash).slice(0,10) + '...' + String(txHash).slice(-8); }
   else { txLink.removeAttribute('href'); txLink.textContent = NA; }
 
   document.getElementById('rec-date').textContent = dateStr;

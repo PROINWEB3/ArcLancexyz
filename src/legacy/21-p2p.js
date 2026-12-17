@@ -7,7 +7,7 @@ import { toUnits, fromUnits, shortAddress, errorMessage } from '../lib/evm';
 import { P2P_ABI, ORDER_STATUS } from '../contracts/p2p-abi';
 import { P2P_COUNTRIES, P2P_DEMO_NOTICE, getCountry, countryOfCurrency, methodBit, methodsFromMask } from '../config/p2p-countries';
 import { readContract, encodeCall, hasCode } from '../lib/contract';
-import { runArcTx, allowanceOf, approveExact } from './lib-tx.js';
+import { runArcTx, allowanceOf, approveExact, explainTxError } from './lib-tx.js';
 import {
   isCommitText, newSalt, commitDetails, saveP2PPrivate, getP2PPrivate, removeP2PPrivate, allP2PPrivate,
   buildDetailsPackage, parseDetailsPackage, verifyDetailsPackage, P2P_DISPUTE_CATEGORIES, P2P_PAID_METHODS,
@@ -210,7 +210,7 @@ function rateHtml(currency) {
 // ── Actions ──
 async function act(label, fn) {
   try { p.busy = true; p.lastTx = ''; setMsg(label); await fn(); }
-  catch (e) { setMsg(errorMessage(e), 'error'); }
+  catch (e) { setMsg(explainTxError(e), 'error'); }
   finally { p.busy = false; render(); }
 }
 

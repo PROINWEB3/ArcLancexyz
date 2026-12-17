@@ -6,7 +6,7 @@ import { fromUnits, errorMessage, rpcCall } from '../lib/evm';
 import { MIN_REPUTATION_UNITS } from '../contracts/escrow-v2-abi';
 import { encodeRegisterAgent, agentIdFromLogs, ownsAgent, savedAgentId, saveAgentId, readReputation, explorerAgentUrl } from '../lib/reputation';
 import { buildPayLink } from './lib-paylink.js';
-import { runArcTx } from './lib-tx.js';
+import { runArcTx, explainTxError } from './lib-tx.js';
 import { esc } from './lib-ui.js';
 import { looksPrivate, PRIVATE_FIELD_WARNING } from '../lib/privacy';
 
@@ -67,13 +67,13 @@ async function register() {
   try {
     const payLink = buildPayLink(me(), undefined, undefined, '');
     const hash = await runArcTx(IDENTITY_REGISTRY_ADDRESS, encodeRegisterAgent({ name, description: desc, payLink }), (t) => note(t));
-    const receipt = await rpcCall(ARC.rpcUrl, 'eth_getTransactionReceipt', [hash]);
+    const receipt = await rpcCall(ARC.rpcUrls, 'eth_getTransactionReceipt', [hash]);
     const id = agentIdFromLogs((receipt && receipt.logs) || [], me());
     if (id === null) throw new Error('Your profile was created, but its number could not be read. Open the explorer link and enter the number under "Already have one?".');
     saveAgentId(me(), id);
     ps.busy = false; ps.msg = ''; await refresh();
     note(`Profile created. Your number is ${id}.`, 'ok');
-  } catch (e) { ps.busy = false; note(errorMessage(e), 'error'); }
+  } catch (e) { ps.busy = false; note(explainTxError(e), 'error'); }
 }
 
 async function linkExisting() {

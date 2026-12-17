@@ -17,7 +17,7 @@ arc: `**Arc Network — Official Facts:**
 - **EVM compatible** — supports Solidity, Hardhat, Foundry, Viem, Ethers
 - Chain ID: **5042002**
 - RPC: **https://rpc.testnet.arc.io**
-- Explorer: **https://testnet.arcscan.app**
+- Explorer: **https://explorer.testnet.arc.io**
 - Built and maintained by **Circle**
 - Currently on **Testnet** — Mainnet coming soon
 - Supports opt-in privacy and post-quantum security roadmap`,
@@ -85,7 +85,7 @@ wallet: `**Wallet Setup for Arc Testnet:**
 - Chain ID: **5042002**
 - RPC URL: **https://rpc.testnet.arc.io**
 - Currency Symbol: **USDC**
-- Explorer: **https://testnet.arcscan.app**
+- Explorer: **https://explorer.testnet.arc.io**
 - Click CONNECT in ArcLance — network adds automatically
 - Get free USDC: **https://faucet.circle.com**`,
 
@@ -180,7 +180,7 @@ security: `**Why ArcLance is Safe:**
 - ArcLance never holds your funds and cannot freeze them. USDC itself is issued by Circle, which can blacklist addresses under its own policies.
 - Built on **Arc Network** — EVM Layer-1 blockchain
 - Powered by **Circle regulated USDC** — reserves attested by independent accountants
-- All transactions visible on **testnet.arcscan.app**
+- All transactions visible on **explorer.testnet.arc.io**
 - Open source blockchain — fully transparent
 - No middleman between you and your client`,
 
@@ -217,7 +217,7 @@ failed: `**Transaction Failed? Fix It:**
 1. Check USDC balance — need a little USDC for gas
 2. Verify recipient address — must be **0x... 42 characters**
 3. Confirm **Arc Testnet** in wallet (Chain ID: 5042002)
-4. Check transaction: **https://testnet.arcscan.app**
+4. Check transaction: **https://explorer.testnet.arc.io**
 5. Disconnect wallet → reconnect → try again
 6. Refresh page if stuck on loading
 7. Need help? **support@arclance.xyz**`

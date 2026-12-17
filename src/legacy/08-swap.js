@@ -1,6 +1,6 @@
 // Swap page: real Circle StableFX swaps on Arc Testnet (USDC and EURC).
 import { publish } from './publish.js';
-import { ARC, arcTxUrl, arcAltTxUrl } from '../config/chain-config';
+import { ARC, arcTxUrl } from '../config/chain-config';
 import { esc, $, fmtAmount, tokIcon, bindMenu, menuBoxStyle, menuItemStyle, statusBadge } from './lib-ui.js';
 import { toUnits, fromUnits, errorMessage } from '../lib/evm';
 import { hasCode, readErc20Allowance } from '../lib/contract';
@@ -9,7 +9,7 @@ import {
   requestFundingPresign, submitFunding, getTradeStatus, checkQuote, checkFunding, requiredAllowance, mapTradeStatus,
   verifyPermit2, loadSwapRecords, saveSwapRecord, friendlyQuoteError,
 } from '../lib/stablefx';
-import { approveExact, ensureArcWallet } from './lib-tx.js';
+import { approveExact, ensureArcWallet, explainTxError } from './lib-tx.js';
 import { mountAppKitSwap, update as akUpdate } from './swap-appkit.js';
 
 /*
@@ -314,7 +314,7 @@ const STEP_TITLES = ['Approve', 'Sign the quote', 'Create the trade', 'Sign the 
 const freshSteps = () => STEP_TITLES.map((title) => ({ title, state: 'pending', detail: '' }));
 
 function rejectedText(e, what) {
-  return e && e.code === 4001 ? `You rejected the ${what} in your wallet. Nothing was sent.` : errorMessage(e);
+  return e && e.code === 4001 ? `You rejected the ${what} in your wallet. Nothing was sent.` : explainTxError(e);
 }
 
 // ── Step 1: Permit2 approval (on-chain) ──
@@ -492,7 +492,7 @@ function renderHistory() {
       <div style="flex:1;min-width:150px"><div style="font-size:13px;font-weight:600">${esc(s.amountIn)} ${esc(s.tokenIn)} → ${esc(s.amountOut)} ${esc(s.tokenOut)}</div>
       <div style="font-size:11px;color:var(--text2)">${new Date(s.timestamp).toLocaleString()}${s.error ? ' · ' + esc(s.error) : ''}</div></div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">${statusBadge(s.status === 'confirmed' ? 'ok' : s.status === 'failed' ? 'fail' : 'pending', s.status)}
-      ${s.settlementTx ? `<a href="${(s.route === 'appkit' ? arcAltTxUrl : arcTxUrl)(s.settlementTx)}" target="_blank" rel="noopener" style="font-size:11px;color:var(--yellow)">Explorer ↗</a>` : ''}</div>
+      ${s.settlementTx ? `<a href="${arcTxUrl(s.settlementTx)}" target="_blank" rel="noopener" style="font-size:11px;color:var(--yellow)">Explorer ↗</a>` : ''}</div>
     </div>`).join('');
 }
 

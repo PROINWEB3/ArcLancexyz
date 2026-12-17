@@ -1,9 +1,10 @@
 // Site chrome and shared UX: testnet banner, wrong-network notice, footer, rate labels, send confirmation and tx toasts.
 import { isAddress } from 'viem';
 import { publish } from './publish.js';
-import { ARC, ESCROW_ADDRESS, arcAltTxUrl } from '../config/chain-config';
+import { ARC, ESCROW_ADDRESS, arcTxUrl } from '../config/chain-config';
 import { SITE } from '../config/site';
-import { switchWalletChain, waitForReceipt, getBlockTimestampMs, shortAddress, errorMessage } from '../lib/evm';
+import { switchWalletChain, waitForReceipt, getBlockTimestampMs, shortAddress, isWalletRpcError } from '../lib/evm';
+import { explainTxError } from './lib-tx.js';
 import { esc } from './lib-ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,9 +31,9 @@ async function switchToArcNow() {
   if (!provider) { WalletManager.openModal(); return; }
   try {
     if (btn) { btn.disabled = true; btn.textContent = 'Switching…'; }
-    await switchWalletChain(provider, { chainIdHex: ARC.chainIdHex, name: ARC.name, rpcUrl: ARC.rpcUrl, explorerUrl: ARC.explorerUrl, nativeCurrency: ARC.nativeCurrency });
+    await switchWalletChain(provider, { chainIdHex: ARC.chainIdHex, name: ARC.name, rpcUrl: ARC.rpcUrl, rpcUrls: ARC.rpcUrls, explorerUrl: ARC.explorerUrl, nativeCurrency: ARC.nativeCurrency });
     await WalletState.loadFromChain(WalletState.getAddr());
-  } catch (e) { showToast(errorMessage(e)); }
+  } catch (e) { showToast(explainTxError(e)); }
   finally { if (btn) { btn.disabled = false; btn.textContent = 'Switch to Arc Testnet'; } updateNetworkNotice(); }
 }
 
@@ -114,16 +115,17 @@ function confirmSendSummary({ token, amount, recipient }) {
   });
 }
 
-// ── Transaction toasts: pending, then confirmed or failed, each with an Arcscan link ──
+// ── Transaction toasts: pending, then confirmed or failed, each with an explorer link ──
 // opts.receipt = { amount, token, sender, recipient } adds "View receipt" to the confirmed toast (with the confirmed block time).
 // opts.onRetry adds "Retry" to the failed toast. opts.onFail runs when the transaction reverts (to undo what was recorded optimistically).
 function readableReason(err) {
   if (!err) return 'Something went wrong.';
   if (typeof err === 'string') return err.length > 140 ? err.slice(0, 137) + '...' : err;
+  if (isWalletRpcError(err)) return explainTxError(err); // the full plain message, never cut off
   if (err.code === 4001 || err.code === 'ACTION_REJECTED') return 'You rejected the request in your wallet. Nothing was sent.';
   const msg = String(err.message || '').split('\n')[0];
   if (/insufficient funds|exceeds balance/i.test(msg)) return 'Not enough USDC for the amount plus network fee.';
-  return errorMessage(err).slice(0, 140) || 'Something went wrong.';
+  return explainTxError(err).slice(0, 140) || 'Something went wrong.';
 }
 function failToast(label, reason, onRetry, link) {
   const actions = [];
@@ -132,19 +134,19 @@ function failToast(label, reason, onRetry, link) {
   showToast(`${label}: failed. ${readableReason(reason)}`, actions.length ? actions : undefined);
 }
 function trackTxToast(hash, label = 'Transaction', opts = {}) {
-  const link = { url: arcAltTxUrl(hash), label: 'View on Arcscan' };
+  const link = { url: arcTxUrl(hash), label: 'View on explorer' };
   showToast(`${label}: pending`, link);
-  waitForReceipt(ARC.rpcUrl, hash).then(async (r) => {
+  waitForReceipt(ARC.rpcUrls, hash).then(async (r) => {
     if (!r) { showToast(`${label}: still pending`, link); return; }
     if (r.status !== 'success') { if (typeof opts.onFail === 'function') opts.onFail(); failToast(label, 'The transaction was reverted on Arc Testnet.', opts.onRetry, link); return; }
     const actions = [link];
     if (opts.receipt && typeof window.showReceipt === 'function') {
-      const when = await getBlockTimestampMs(ARC.rpcUrl, r.blockNumber);
+      const when = await getBlockTimestampMs(ARC.rpcUrls, r.blockNumber);
       const rc = opts.receipt;
       actions.push({ label: 'View receipt', onClick: () => window.showReceipt(hash, rc.amount, rc.token, rc.recipient, when, rc.sender, rc.label) });
     }
     showToast(`${label}: confirmed`, actions);
-  }).catch(() => showToast(`${label}: status unknown. Check Arcscan.`, link));
+  }).catch(() => showToast(`${label}: status unknown. Check the explorer.`, link));
 }
 
 document.addEventListener('DOMContentLoaded', () => {

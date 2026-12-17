@@ -2,6 +2,8 @@
 // Ported verbatim from the original single-file index.html.
 import { publish } from './publish.js';
 import { ARC } from '../config/chain-config';
+import { rpcRequest } from '../lib/evm';
+import { offerCopyRpc } from './lib-tx.js';
 /* ══════════════════════════════════════
    WALLET MANAGER  — v2 (fixed detection)
 ══════════════════════════════════════ */
@@ -489,7 +491,7 @@ const WalletManager = (() => {
     const ARC_CHAIN = {
       chainId: ARC.chainIdHex,
       chainName: ARC.name,
-      rpcUrls: [ARC.rpcUrl],
+      rpcUrls: [...ARC.rpcUrls],
       nativeCurrency: {
         name: ARC.nativeCurrency.name,
         symbol: ARC.nativeCurrency.symbol,
@@ -566,6 +568,24 @@ const WalletManager = (() => {
     return ok;
   }
 
+  // If the wallet's own Arc Testnet RPC cannot be reached (for example a saved network that uses an old RPC
+  // address) while ours works, say so in plain words. Only a message: it never blocks connecting or signing.
+  let _rpcHintShown = false;
+  async function checkWalletRpc(provider) {
+    if (_rpcHintShown || !provider || typeof provider.request !== 'function') return;
+    try {
+      const walletOk = await Promise.race([
+        Promise.resolve(provider.request({ method: 'eth_blockNumber' })).then(() => true, () => false),
+        new Promise((resolve) => setTimeout(() => resolve(false), 12000)),
+      ]);
+      if (walletOk) return;
+      const ourOk = await rpcRequest(ARC.rpcUrls, 'eth_blockNumber', [], 8000).then(() => true, () => false);
+      if (!ourOk) return;
+      _rpcHintShown = true;
+      offerCopyRpc();
+    } catch (e) { /* the hint is optional */ }
+  }
+
   async function _connectWithProvider(walletName, provider, walletKey, silent = false) {
     if (_connecting || (_addr && _walletKey !== walletKey)) {
       if (!silent) closeModal();
@@ -637,6 +657,7 @@ const WalletManager = (() => {
       _walletName = walletName;
       _walletKey = walletKey;
       _activeProvider = provider;
+      setTimeout(() => checkWalletRpc(provider), 3000);
 
       try {
         sessionStorage.setItem('arclance_session_wallet_key', walletKey);

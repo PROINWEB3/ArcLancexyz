@@ -9,7 +9,7 @@ import { ESCROW_V2_ABI, MILESTONE_STATUS_V2, REVIEW_WINDOW_DAYS, MIN_REPUTATION_
 import { readContract, encodeCall, hasCode } from '../lib/contract';
 import { invoiceRefOf, encodeCreateEscrowV2 } from '../lib/invoice-v2';
 import { ownsAgent } from '../lib/reputation';
-import { runArcTx, allowanceOf, approveExact } from './lib-tx.js';
+import { runArcTx, allowanceOf, approveExact, explainTxError } from './lib-tx.js';
 import {
   PRIVATE_FIELD_WARNING, newSalt, newLocalTag, escrowTitleOnChain, milestoneLabel, parseEscrowTag, deliveryNoteOnChain,
   saveEscrowText, getEscrowText, removeEscrowText, saveDeliveryNote, ESCROW_DISPUTE_CATEGORIES, isCategory, ESCROW_NEUTRAL_TITLE,
@@ -116,7 +116,7 @@ async function act(label, fn) {
   try {
     es.busy = true; es.lastTx = ''; setMsg(label);
     await fn();
-  } catch (e) { setMsg(errorMessage(e), 'error'); }
+  } catch (e) { setMsg(explainTxError(e), 'error'); }
   finally { es.busy = false; render(); }
 }
 
