@@ -74,7 +74,7 @@ export const INFO_PAGES = {
     title: 'About ArcLance',
     summary: 'Fast, borderless stablecoin payments for freelancers worldwide',
     sections: () => [
-      sec('Built for freelancers', `ArcLance is a money-powered payment platform built for freelancers, remote contractors, and independent creators worldwide.<br>It lets you issue invoices, receive direct client payments in USDC and EURC, swap tokens at fixed rates, bridge across test networks, and lock USDC in escrow for one order (one order, one amount, no milestones, no guaranteed protection).<br>Fast payouts, low network fees, and no bank or KYC friction. You connect your own self-custodial wallet; ArcLance never holds your private keys, funds, or custody.`),
+      sec('Built for freelancers', `ArcLance is a money-powered payment platform built for freelancers, remote contractors, and independent creators worldwide.<br>It lets you issue invoices, receive direct client payments in USDC and EURC, swap tokens at fixed rates, bridge across test networks, and lock USDC in a milestone escrow (10-day review window, one arbiter for disputes, no guaranteed protection).<br>Fast payouts, low network fees, and no bank or KYC friction. You connect your own self-custodial wallet; ArcLance never holds your private keys, funds, or custody.`),
       sec('Builder & Community', ul([
         `Built by <span aria-label="${SITE.builderNameAria}">${SITE.builderName}</span>`,
         `Builder X: <a href="${SITE.builderX}" target="_blank" rel="noopener" style="color:var(--yellow-ink)"><span aria-label="${SITE.builderNameAria}">${SITE.builderName}</span></a>`,
@@ -85,7 +85,6 @@ export const INFO_PAGES = {
       sec('Status & Roadmap', ul([
         '<strong>Status:</strong> Live on <strong>Arc Testnet</strong> today (practice tokens with no real-world value). <strong>Mainnet</strong> launch is planned.',
         '<strong>Saved data across devices:</strong> Multi-device encrypted sync for invoices and usernames (planned, not available).',
-        '<strong>On-chain escrow improvements:</strong> Contract locks for single orders (one order, one amount, no milestones, no guaranteed protection; planned, not available).',
         '<strong>Local cash-out guides:</strong> Country-by-country fiat ramp walkthroughs (planned, not available).',
       ])),
       sec('Privacy Statement (On-chain vs Off-chain)', ul([
@@ -193,7 +192,7 @@ export const INFO_PAGES = {
       sec('Planned, not available', ul([
         '<strong>Mainnet</strong> - running on Arc mainnet with real funds for fast payouts and low fees. Not available.',
         '<strong>Saved data across devices</strong> - invoices and usernames that follow you, instead of living in one browser. Not available.',
-        '<strong>Real on-chain escrow for invoices</strong> - Escrow for invoices, with milestones. Today the invoice Escrow tag does not lock funds; the separate Escrow page is the on-chain version on testnet (one order, one amount). Not available for invoices.',
+        '<strong>Real on-chain escrow for invoices</strong> - Escrow for invoices, with milestones. Today the invoice Escrow tag does not lock funds; the separate Escrow page is the on-chain version on testnet (milestones, 10-day review window). Not available for invoices.',
         '<strong>Local cash-out guides</strong> - step-by-step guides for turning USDC into local money, by country. Not available.',
       ])),
       sec('No dates', 'These are plans, not promises. Nothing here has a release date, and plans can change.'),

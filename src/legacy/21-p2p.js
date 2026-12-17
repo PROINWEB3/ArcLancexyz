@@ -5,7 +5,7 @@ import { ARC, P2P_ADDRESS, NOT_DEPLOYED_MESSAGE, arcTxUrl } from '../config/chai
 import { esc, $, tokIcon, methodIcon, statusBadge, emptyState, errorState, loadingState } from './lib-ui.js';
 import { toUnits, fromUnits, shortAddress, errorMessage } from '../lib/evm';
 import { P2P_ABI, ORDER_STATUS } from '../contracts/p2p-abi';
-import { P2P_COUNTRIES, P2P_DEMO_NOTICE, getCountry, countryOfCurrency, methodBit, methodsFromMask } from '../config/p2p-countries';
+import { P2P_COUNTRIES, P2P_DEMO_NOTICE, P2P_EXPERIMENTAL_NOTICE, getCountry, countryOfCurrency, methodBit, methodsFromMask } from '../config/p2p-countries';
 import { readContract, encodeCall, hasCode } from '../lib/contract';
 import { runArcTx, allowanceOf, approveExact, explainTxError } from './lib-tx.js';
 import {
@@ -67,6 +67,7 @@ function updateNavBadge(count) {
 }
 const methodsText = (mask, currency) => methodsFromMask(currency, mask);
 const methodChips = (mask, currency) => methodsText(mask, currency).map((m) => `<span class="badge badge-purple" style="font-size:10px;display:inline-flex;align-items:center;gap:5px">${methodIcon(m, 14)}${esc(m)}</span>`).join('');
+const experimentalBox = () => `<div id="p2p-experimental" role="note" style="border:1px solid var(--yellow);border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:12px;line-height:1.5;color:var(--text)"><strong>Experimental.</strong> ${esc(P2P_EXPERIMENTAL_NOTICE)}</div>`;
 const demoNote = () => `<div style="font-size:11px;color:var(--yellow);margin-top:6px">${esc(P2P_DEMO_NOTICE)}</div>`;
 const fiat = (usdcUnits, price) => (usdcUnits * price) / 1000000n;
 const fiatText = (units) => Number(fromUnits(units, 6, 6)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -439,7 +440,7 @@ function render() {
   if (!root) return;
   if (p.deployed === false || !P2P_ADDRESS) { root.innerHTML = notDeployed(); updateNavBadge(0); return; }
   const inner = p.tab === 'market' ? marketHtml() : p.tab === 'orders' ? ordersHtml() : p.tab === 'create' ? createHtml() : orderHtml();
-  root.innerHTML = `<div class="card animate" style="max-width:820px;margin:0 auto;width:100%">${pageHead('P2P')}${inner}</div>`;
+  root.innerHTML = `<div class="card animate" style="max-width:820px;margin:0 auto;width:100%">${pageHead('P2P')}${experimentalBox()}${inner}</div>`;
   updateNavBadge(actionNeededCount());
 }
 

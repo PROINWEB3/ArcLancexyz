@@ -1,7 +1,7 @@
 // AI Assistant
 // Ported verbatim from the original single-file index.html.
 import { publish } from './publish.js';
-import { ARC, ESCROW_ADDRESS, P2P_ADDRESS, BRIDGE_CHAINS } from '../config/chain-config';
+import { ARC, ESCROW_V2_ADDRESS, P2P_ADDRESS, BRIDGE_CHAINS } from '../config/chain-config';
 import { answer, looksLikeSecret, isAdviceQuestion, noMatchText, FALLBACK_NOTE, LANGUAGE_NOTE, ASSISTANT_UI } from '../assistant/knowledge';
 import { detectLanguage } from '../assistant/language';
 import { answerPrice, priceCopy } from '../assistant/prices';
@@ -574,7 +574,7 @@ function assistantContext() {
   return {
     connected,
     balances: connected ? { USDC: ws.getUSDC(), EURC: ws.getEURC(), cirBTC: ws.getCIRBTC() } : null,
-    addresses: { usdc: ARC.tokens.USDC, eurc: ARC.tokens.EURC, escrow: ESCROW_ADDRESS, p2p: P2P_ADDRESS },
+    addresses: { usdc: ARC.tokens.USDC, eurc: ARC.tokens.EURC, escrow: ESCROW_V2_ADDRESS, p2p: P2P_ADDRESS },
     explorerUrl: ARC.explorerUrl,
     faucetUrl: ARC.faucetUrl,
     chainId: ARC.chainId,
