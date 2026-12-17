@@ -1,10 +1,11 @@
 // Exchange rates and usernames
 import { publish } from './publish.js';
 import { buildPayLink } from './lib-paylink.js';
-import { ARC, USERNAME_REGISTRY_ADDRESS, arcAltTxUrl } from '../config/chain-config';
+import { ARC, USERNAME_REGISTRY_ADDRESS, arcTxUrl } from '../config/chain-config';
 import { USERNAME_REGISTRY_ABI } from '../contracts/username-registry-abi';
 import { readContract, encodeCall } from '../lib/contract';
-import { runArcTx } from './lib-tx.js';
+import { runArcTx, explainTxError } from './lib-tx.js';
+import { isWalletRpcError } from '../lib/evm';
 
 // Dynamic Exchange Rates cache updated live from CORS API
 // No built-in rates. Values come from a live source; until one loads they stay null and previews show a dash.
@@ -82,6 +83,7 @@ export async function resolveNameOnChain(rawName) {
 }
 
 function decodeRegistryError(err, candidateName = '') {
+  if (isWalletRpcError(err)) return explainTxError(err); // old or unreachable wallet RPC: plain help and a Copy RPC URL button
   const raw = String(err?.shortMessage || err?.message || err || '');
   if (err?.code === 4001 || /user rejected|action_rejected/i.test(raw)) {
     return 'Transaction rejected in wallet.';
@@ -152,7 +154,7 @@ function syncUsernameTabCopy() {
     const intro = document.getElementById('username-tab-intro') || tab.querySelector('div');
     if (intro && intro.id !== 'username-backup-note' && !intro.classList.contains('form-group')) {
       intro.id = 'username-tab-intro';
-      intro.textContent = 'Register an on-chain @username on Arc Testnet so clients can pay you with a short name instead of a 42-character wallet address. Names are first-come-first-served (one per wallet) and can be released by the owner at any time.';
+      intro.textContent = 'Register an on-chain @username on Arc Testnet so clients can pay you with a short name instead of a 42-character wallet address. Names are first-come-first-served (one per wallet) and can be released by the owner at any time. The link between the name and your wallet address is public and permanent on the blockchain, so do not use your real name or anything private.';
     }
     const infoBox = tab.querySelector('.info-box');
     if (infoBox) {
@@ -333,7 +335,7 @@ async function registerUsernameOnChain(username) {
       const inputEl = document.getElementById('reg-username');
       if (inputEl) inputEl.value = '';
       setUsernameStatus(`✓ @${clean} (${formatShortAddr(myAddr)}) is now registered on Arc Testnet.`, 'ok');
-      showToast(`Username @${clean} recorded on Arc Testnet`, { url: arcAltTxUrl(txHash), label: 'View on Arcscan' });
+      showToast(`Username @${clean} recorded on Arc Testnet`, { url: arcTxUrl(txHash), label: 'View on explorer' });
       await updateUsernameUI();
       WalletState.triggerChainSync(txHash);
     } catch (err) {
@@ -384,7 +386,7 @@ async function registerUsernameOnChain(username) {
     updateUsernameUI();
     WalletState.triggerChainSync();
   } catch (err) {
-    showToast('Username registration failed: ' + (err.message || err));
+    showToast('Username registration failed: ' + explainTxError(err));
   } finally {
     if (btn && cnt) { btn.disabled = false; cnt.textContent = 'SAVE USERNAME'; }
   }
@@ -406,7 +408,7 @@ async function releaseUsernameOnChain() {
     const prev = onChainMyUsername;
     onChainMyUsername = '';
     setUsernameStatus(`✓ Released ${prev ? '@' + prev : 'username'} on Arc Testnet.`, 'ok');
-    showToast('Username released on Arc Testnet', { url: arcAltTxUrl(txHash), label: 'View on Arcscan' });
+    showToast('Username released on Arc Testnet', { url: arcTxUrl(txHash), label: 'View on explorer' });
     await updateUsernameUI();
     WalletState.triggerChainSync(txHash);
   } catch (err) {

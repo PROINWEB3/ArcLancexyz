@@ -3,7 +3,7 @@
 import { publish } from './publish.js';
 import { uiIcon, stripPictographs } from '../assets/ui-icons';
 import { tokenIcon } from '../assets/icons';
-import { ARC, arcTxUrl, arcAltTxUrl } from '../config/chain-config';
+import { ARC, arcTxUrl } from '../config/chain-config';
 import { effectiveStatus, formatDue } from '../lib/invoice-due';
 /* ══════════════════════════════════════
    UI SYNC
@@ -265,7 +265,7 @@ const UISync = (() => {
       <thead><tr><th>TX HASH</th><th>TO / TYPE</th><th>AMOUNT</th><th>STATUS</th></tr></thead>
       <tbody>${txs.map(tx => `<tr>
         <td>
-          ${tx.hash ? `<a href="${arcAltTxUrl(tx.hash)}" target="_blank" class="mono-small" style="color:var(--yellow);text-decoration:underline">${tx.hash.slice(0,6)+'...'+tx.hash.slice(-4)}</a>` : '<div class="mono-small">0x—</div>'}
+          ${tx.hash ? `<a href="${arcTxUrl(tx.hash)}" target="_blank" class="mono-small" style="color:var(--yellow);text-decoration:underline">${tx.hash.slice(0,6)+'...'+tx.hash.slice(-4)}</a>` : '<div class="mono-small">0x—</div>'}
         </td>
         <td><div class="mono-small">${tx.to ? tx.to.slice(0,6)+'...'+tx.to.slice(-4) : (tx.type ? tx.type.toUpperCase() : '—')}</div></td>
         <td>${tx.display || '—'}</td>

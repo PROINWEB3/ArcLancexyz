@@ -250,7 +250,7 @@ test('EURC to USDC with no USDC: blocked with a clear gas message; with a little
   assert.match(tight.text('#ak-notice'), /need about 0\.0236 USDC and have 0\.01/);
 });
 
-test('swap: parameters, Arcscan link, saved history, balance refresh', async () => {
+test('swap: parameters, explorer link, saved history, balance refresh', async () => {
   const t = await mount(); await t.connect();
   t.stub.swap = { txHash: TX, amountOut: '1.35', status: 'confirmed', explorerUrl: 'https://explorer.testnet.arc.io/tx/' + TX };
   t.D.querySelector('#swap-appkit [data-ak-slip="50"]').click();
@@ -262,11 +262,11 @@ test('swap: parameters, Arcscan link, saved history, balance refresh', async () 
   assert.ok(await t.until(() => /confirmed/.test(t.text('#ak-run'))), t.text('#ak-run'));
   assert.deepEqual(J(t.stub.calls.swap), [{ tokenIn: 'USDC', tokenOut: 'EURC', amount: '1.50', slippageBps: 50 }]);
   assert.match(t.text('#ak-run'), /Swapped 1\.50 USDC for about 1\.35 EURC/);
-  assert.equal(t.D.querySelector('#ak-run a').href, 'https://testnet.arcscan.app/tx/' + TX);
-  assert.match(t.text('#toast-container'), /Swap confirmed/); assert.match(t.D.querySelector('#toast-container a').href, /testnet\.arcscan\.app\/tx\//);
+  assert.equal(t.D.querySelector('#ak-run a').href, 'https://explorer.testnet.arc.io/tx/' + TX);
+  assert.match(t.text('#toast-container'), /Swap confirmed/); assert.match(t.D.querySelector('#toast-container a').href, /explorer\.testnet\.arc\.io\/tx\//);
   const saved = JSON.parse(t.W.localStorage.getItem('arclance_swaps_' + ME.toLowerCase()));
   assert.equal(saved.length, 1); assert.equal(saved[0].route, 'appkit'); assert.equal(saved[0].settlementTx, TX); assert.equal(saved[0].status, 'confirmed');
-  assert.match(t.text('#swap-history'), /1\.50 USDC → 1\.35 EURC/); assert.match(t.D.querySelector('#swap-history a').href, /testnet\.arcscan\.app/);
+  assert.match(t.text('#swap-history'), /1\.50 USDC → 1\.35 EURC/); assert.match(t.D.querySelector('#swap-history a').href, /explorer\.testnet\.arc\.io/);
   assert.equal(t.D.getElementById('ak-amount').value, '');
   assert.deepEqual(t.errors, []);
 });
@@ -334,7 +334,7 @@ test('LIVE: real estimates for USDC to EURC and EURC to USDC (1.00) through the 
   const provider = { on() {}, removeListener() {}, async request({ method, params }) {
     if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [acct.address];
     if (method === 'eth_chainId') return '0x4cef52';
-    const r = await fetch('https://rpc.testnet.arc.network', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }).then((x) => x.json());
+    const r = await fetch('https://rpc.testnet.arc.io', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) }).then((x) => x.json());
     if (r.error) throw new Error(r.error.message); return r.result;
   } };
   for (const [a, b] of [['USDC', 'EURC'], ['EURC', 'USDC']]) {

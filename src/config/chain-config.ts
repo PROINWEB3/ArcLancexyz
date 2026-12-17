@@ -23,9 +23,9 @@ export interface ArcConfig {
   /** Hex chain ID exactly as sent to wallet_addEthereumChain / wallet_switchEthereumChain. */
   chainIdHex: string
   rpcUrl: string
+  /** Public RPC endpoints in the order they are tried. rpcUrl is the first one. */
+  rpcUrls: readonly string[]
   explorerUrl: string
-  /** Secondary block explorer (activity feed and receipts). */
-  altExplorerUrl: string
   faucetUrl: string
   nativeCurrency: { name: string; symbol: string; decimals: number }
   /** Circle CCTP domain of Arc. */
@@ -51,8 +51,15 @@ export const ARC: ArcConfig = {
   chainId: 5042002,
   chainIdHex: '0x4CEF52',
   rpcUrl: 'https://rpc.testnet.arc.io',
+  // Checked on 11 Dec 2026: every URL below answers eth_chainId with 0x4cef52 and allows browser requests (CORS).
+  // The older Arc RPC host on the .network domain no longer resolves, so it must not be used.
+  rpcUrls: [
+    'https://rpc.testnet.arc.io',
+    'https://rpc.drpc.testnet.arc.io',
+    'https://rpc.quicknode.testnet.arc.io',
+    'https://rpc.blockdaemon.testnet.arc.io',
+  ],
   explorerUrl: 'https://explorer.testnet.arc.io',
-  altExplorerUrl: 'https://testnet.arcscan.app',
   faucetUrl: 'https://faucet.circle.com',
   // Arc's native gas asset is USDC with 18 decimals (docs.arc.io/arc/references/connect-to-arc.md, testnet chain definition).
   nativeCurrency: { name: 'USDC', symbol: 'USDC', decimals: 18 },
@@ -92,6 +99,8 @@ export interface BridgeChain {
   chainId: number
   chainIdHex: string
   rpcUrl: string
+  /** Optional fallback endpoints (Arc). When set, they are tried in order instead of rpcUrl alone. */
+  rpcUrls?: readonly string[]
   explorerUrl: string
   /** Native USDC on this chain (Circle docs). */
   usdc: string
@@ -157,6 +166,7 @@ const RAW_BRIDGE_CHAINS: Omit<BridgeChain, 'sdkChain' | 'fastTransfer'>[] = [
     chainId: ARC.chainId,
     chainIdHex: ARC.chainIdHex,
     rpcUrl: ARC.rpcUrl,
+    rpcUrls: ARC.rpcUrls,
     explorerUrl: ARC.explorerUrl,
     usdc: ARC.tokens.USDC,
     usdcDecimals: 6,
@@ -314,18 +324,24 @@ export const PASSKEY_ENABLED: boolean = CIRCLE_CLIENT_KEY.length > 0
 export const ONRAMP_ENABLED: boolean = readEnv('VITE_ONRAMP_ENABLED') === 'true'
 export const ONRAMP_WIDGET_BASE_URL: string = readEnv('VITE_ONRAMP_WIDGET_BASE_URL')
 
-/** On-chain username registry contract on Arc Testnet. Empty until you set VITE_USERNAME_REGISTRY_ADDRESS. */
-export const USERNAME_REGISTRY_ADDRESS: string = readAddress('VITE_USERNAME_REGISTRY_ADDRESS')
+/**
+ * On-chain username registry on Arc Testnet (verified: https://explorer.testnet.arc.io/address/0x18B54eCC8D05Da7DD07F4E812063fE739fC8016F).
+ * VITE_USERNAME_REGISTRY_ADDRESS overrides it. Set it to `none` to turn the registry off: usernames then stay in this browser only (demo mode).
+ */
+export const DEFAULT_USERNAME_REGISTRY_ADDRESS = '0x18B54eCC8D05Da7DD07F4E812063fE739fC8016F'
+export const USERNAME_REGISTRY_ADDRESS: string = /^(none|off|disabled)$/i.test(readEnv('VITE_USERNAME_REGISTRY_ADDRESS'))
+  ? ''
+  : readAddress('VITE_USERNAME_REGISTRY_ADDRESS') || DEFAULT_USERNAME_REGISTRY_ADDRESS
 
 export const NOT_DEPLOYED_MESSAGE = 'Contract not deployed on this network'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────────────────────
 
+/** The endpoints to try for a chain, in order. */
+export const rpcEndpoints = (c: { rpcUrl: string; rpcUrls?: readonly string[] }): readonly string[] => (c.rpcUrls && c.rpcUrls.length ? c.rpcUrls : [c.rpcUrl])
+
 /** Explorer transaction URL on the primary Arc explorer. */
 export const arcTxUrl = (hash: string): string => `${ARC.explorerUrl}/tx/${hash}`
 
-/** Explorer transaction URL on the secondary Arc explorer. */
-export const arcAltTxUrl = (hash: string): string => `${ARC.altExplorerUrl}/tx/${hash}`
-
 /** Explorer transaction URL on any bridge chain. */
-export const chainTxUrl = (c: BridgeChain, hash: string): string => `${c.isArc ? ARC.altExplorerUrl : c.explorerUrl}/tx/${hash}`
+export const chainTxUrl = (c: BridgeChain, hash: string): string => `${c.explorerUrl}/tx/${hash}`

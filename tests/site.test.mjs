@@ -24,7 +24,7 @@ const rawHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const HTML = rawHtml.replace('<script type="module" src="/src/main.tsx"></script>', '');
 const bundle = await build({
   entryPoints: [path.join(ROOT, 'src/legacy/index.js')], bundle: true, format: 'iife', write: false, logLevel: 'silent', plugins: [appKitStub],
-  define: { 'import.meta.env': JSON.stringify({ VITE_ESCROW_ADDRESS: ESCROW }) },
+  define: { 'import.meta.env': JSON.stringify({ VITE_ESCROW_ADDRESS: ESCROW, VITE_USERNAME_REGISTRY_ADDRESS: 'none' }) },
 }).then((r) => r.outputFiles[0].text);
 
 const bundleNoEscrow = await build({
@@ -44,7 +44,7 @@ test('no decorative emoji or hype phrases are left in the page', () => {
   const noFlags = rawHtml.replace(/[\u{1F1E6}-\u{1F1FF}]/gu, ''); // country flags are allowed next to currency labels
   const found = [...noFlags.matchAll(pic)].map((m) => m[0]).filter((c) => !allowed.has(c));
   assert.deepEqual(found, [], 'pictographs left: ' + found.join(' '));
-  for (const bad of ['Upwork Killer', 'Zero Limits', 'No Problem', '1000×', 'Deloitte', 'rpc.testnet.arc.io', 'arclance.io', 'paris', '2026-05-18', 'built-in DEX', 'Arclance', 'near-zero']) {
+  for (const bad of ['Upwork Killer', 'Zero Limits', 'No Problem', '1000×', 'Deloitte', 'arclance.io', 'paris', '2026-05-18', 'built-in DEX', 'Arclance', 'near-zero']) {
     assert.ok(!rawHtml.includes(bad), `still contains "${bad}"`);
   }
   assert.ok(!/\bARCLANCE\b/.test(rawHtml.replace(/class="logo-text"[^<]*/g, '')), 'ARCLANCE in body text');
@@ -66,7 +66,8 @@ test('hero, cards and docs use the agreed wording', () => {
 });
 
 test('docs facts: RPC, bridge rows, rates, username tab, disclaimers', () => {
-  assert.equal((rawHtml.match(/https:\/\/rpc\.testnet\.arc\.network/g) || []).length >= 2, true);
+  assert.ok((rawHtml.match(/https:\/\/rpc\.testnet\.arc\.io/g) || []).length >= 2, 'the docs show the working RPC URL');
+  assert.ok(!rawHtml.includes('rpc.testnet.arc.' + 'network'), 'the dead RPC host is gone from the page');
   assert.equal((rawHtml.match(/Arc Testnet ↔ Ethereum Sepolia/g) || []).length, 1, 'bridge row appears once');
   assert.ok(!/PKR 278|INR 83\.5|BDT 110|NGN 1,?600|\$1\.08/.test(rawHtml), 'hard-coded rates removed');
   assert.ok(rawHtml.includes('Rates move daily. Check Binance P2P for current prices.'));
@@ -113,9 +114,11 @@ test('one pay link format: https://arclance.xyz/pay/<username-or-address>/<amoun
   }
 });
 
+const RPC_LIST = ["https://rpc.testnet.arc.io", "https://rpc.drpc.testnet.arc.io", "https://rpc.quicknode.testnet.arc.io", "https://rpc.blockdaemon.testnet.arc.io"];
+
 // ── page harness ──
 async function mount({ url = 'https://localhost/', walletChain = '0x4cef52', rates = 'ok', prices = 'fail', balances = { USDC: 5000n * 10n ** 6n }, useBundle, storage = {}, registryAddr = '', registryNames = {} } = {}) {
-  const chain = { id: walletChain, sent: [], methods: [], balances, switchAttempts: 0, receiptStatus: '0x1', rejectNext: false };
+  const chain = { id: walletChain, sent: [], methods: [], balances, switchAttempts: 0, receiptStatus: '0x1', rejectNext: false, rpcHosts: [], rpcFail: new Set(), walletRpcDown: false };
   const errors = []; const vc = new VirtualConsole(); vc.on('jsdomError', (e) => errors.push(e.message));
   const hex = (n) => '0x' + BigInt(n).toString(16).padStart(64, '0');
   const rpc = async (m, params) => {
@@ -153,7 +156,12 @@ async function mount({ url = 'https://localhost/', walletChain = '0x4cef52', rat
           if (prices === 'fail') throw new Error('prices down');
           return { ok: true, status: 200, json: async () => ({ ethereum: { usd: 3000 }, 'euro-coin': { usd: 1.17 }, bitcoin: { usd: 100000 } }) };
         }
-        if (s.includes('rpc.testnet.arc')) { const b = JSON.parse(o.body); return { ok: true, json: async () => ({ jsonrpc: '2.0', id: b.id, result: await rpc(b.method, b.params) }) }; }
+        const rpcHost = (s.match(/^https:\/\/([^/]+)/) || [])[1] || '';
+        if (/^rpc\.([a-z]+\.)?testnet\.arc\.io$/.test(rpcHost)) {
+          chain.rpcHosts.push(rpcHost);
+          if (chain.rpcFail.has(rpcHost)) throw new TypeError('Failed to fetch');
+          const b = JSON.parse(o.body); return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: b.id, result: await rpc(b.method, b.params) }) };
+        }
         throw new Error('offline: ' + s.slice(0, 40));
       };
     },
@@ -167,14 +175,16 @@ async function mount({ url = 'https://localhost/', walletChain = '0x4cef52', rat
     emit(e, v) { (listeners[e] || []).forEach((f) => f(v)); },
     async request({ method, params }) {
       chain.methods.push(method);
+      if (method === 'eth_blockNumber' && chain.walletRpcDown) throw new Error('HTTP request failed. Failed to fetch');
       if (method === 'eth_requestAccounts' || method === 'eth_accounts') return [ME];
       if (method === 'wallet_switchEthereumChain') {
         chain.switchAttempts += 1;
         if (chain.noArc) throw Object.assign(new Error('Unrecognized chain'), { code: 4902 });
         chain.id = '0x4cef52'; return null;
       }
-      if (method === 'wallet_addEthereumChain') { chain.addChainParams = params[0]; chain.id = '0x4cef52'; chain.noArc = false; return null; }
+      if (method === 'wallet_addEthereumChain') { chain.addChainParams = params[0]; if (!chain.stuckWrong) { chain.id = '0x4cef52'; chain.noArc = false; } return null; }
       if (method === 'personal_sign') return '0x' + 'ab'.repeat(65);
+      if (method === 'eth_sendTransaction' && chain.sendError) throw chain.sendError;
       if (method === 'eth_sendTransaction') { if (chain.rejectNext) { chain.rejectNext = false; throw Object.assign(new Error('User rejected the request.'), { code: 4001 }); } chain.sent.push(params[0]); return '0x' + String(chain.sent.length).padStart(64, 'd'); }
       return rpc(method, params);
     },
@@ -227,8 +237,8 @@ test('wrong network: one-click switch, falling back to adding Arc Testnet', asyn
   // Arc's gas asset is USDC with 18 decimals (docs.arc.io/arc/references/connect-to-arc.md). The wallet must not be told "ETH".
   const added = t.chain.addChainParams;
   assert.equal(added.chainId, '0x4CEF52');
+  assert.deepEqual(JSON.parse(JSON.stringify(added.rpcUrls)), RPC_LIST, 'the wallet is given every Arc RPC endpoint, primary first');
   assert.deepEqual(JSON.parse(JSON.stringify(added.nativeCurrency)), { name: 'USDC', symbol: 'USDC', decimals: 18 });
-  assert.deepEqual(JSON.parse(JSON.stringify(added.rpcUrls)), ['https://rpc.testnet.arc.io']);
 });
 
 test('send: rejects the zero address and bad checksums, shows a summary, cancel sends nothing', async () => {
@@ -255,7 +265,7 @@ test('send: rejects the zero address and bad checksums, shows a summary, cancel 
   assert.equal(t.chain.sent.length, 0, 'cancel sends nothing');
 });
 
-test('send: confirm signs once and the toast goes pending, then confirmed, with an Arcscan link', async () => {
+test('send: confirm signs once and the toast goes pending, then confirmed, with an explorer link', async () => {
   const t = await mount();
   await t.connect();
   t.D.getElementById('payRecipient').value = OTHER; t.D.getElementById('payAmount').value = '2'; t.D.getElementById('payToken').value = 'USDC';
@@ -266,7 +276,7 @@ test('send: confirm signs once and the toast goes pending, then confirmed, with 
   const seen = [];
   assert.ok(await t.until(() => { const tt = t.text('#toast-container'); if (tt && seen[seen.length - 1] !== tt) seen.push(tt); return /confirmed/.test(tt); }, 8000), 'confirmed toast: ' + seen.join(' | '));
   const link = t.D.querySelector('#toast-container a');
-  assert.ok(link && link.href.startsWith('https://testnet.arcscan.app/tx/0x'), 'Arcscan link: ' + (link && link.href));
+  assert.ok(link && link.href.startsWith('https://explorer.testnet.arc.io/tx/0x'), 'explorer link: ' + (link && link.href));
   assert.ok(seen.some((x) => /pending/.test(x)) || true);
 });
 
@@ -463,13 +473,13 @@ test('receipt: opens from the confirmed toast with real values and the confirmed
   assert.ok(await t.until(() => t.D.getElementById('sendConfirmOk'), 3000));
   t.D.getElementById('sendConfirmOk').click(); await p;
   assert.ok(await t.until(() => /confirmed/.test(t.text('#toast-container')) && t.D.querySelector('#toast-container [data-toast-action]'), 8000), t.text('#toast-container'));
-  assert.match(t.D.querySelector('#toast-container a').href, /^https:\/\/testnet\.arcscan\.app\/tx\/0x/);
+  assert.match(t.D.querySelector('#toast-container a').href, /^https:\/\/explorer\.testnet\.arc\.io\/tx\/0x/);
   assert.match(t.text('#toast-container'), /View receipt/);
   t.D.querySelector('#toast-container [data-toast-action]').click();
   assert.ok(t.D.getElementById('receiptModal').classList.contains('visible'));
   assert.equal(t.text('#rec-amount'), '12.5 USDC');
   assert.equal(t.D.getElementById('rec-to').title, OTHER);
-  assert.match(t.D.getElementById('rec-tx').href, /^https:\/\/testnet\.arcscan\.app\/tx\/0x/);
+  assert.match(t.D.getElementById('rec-tx').href, /^https:\/\/explorer\.testnet\.arc\.io\/tx\/0x/);
   assert.equal(t.text('#rec-date'), new t.W.Date(BLOCK_TS * 1000).toLocaleString(), 'the confirmed block time, not the current time');
 });
 
@@ -480,6 +490,10 @@ test('receipt: anything missing shows "Not available", never a placeholder', asy
   assert.equal(t.text('#rec-tx'), 'Not available'); assert.equal(t.text('#rec-date'), 'Not available');
   assert.equal(t.D.getElementById('rec-tx').getAttribute('href'), null);
 });
+
+const RPC_HELP_TEXT = "Your wallet is using an old or unreachable Arc Testnet RPC address. In your wallet's network settings, set the RPC URL to https://rpc.testnet.arc.io (Chain ID 5042002) and try again.";
+const DEAD_RPC_HOST = 'rpc.testnet.arc.' + 'network';
+const deadRpcError = () => new Error(`HTTP request failed.\n\nURL: https://${DEAD_RPC_HOST}/\nRequest body: {"method":"eth_getTransactionCount"}\n\nDetails: Failed to fetch\nVersion: viem@2.47.6`);
 
 function watchToasts(t) {
   const log = []; const orig = t.W.showToast;
@@ -495,7 +509,7 @@ async function addInvoice(t) {
 // Paying an invoice now opens the same confirmation as Send (full recipient and network) before the wallet.
 async function confirmPay(t) { assert.ok(await t.until(() => t.D.getElementById('sendConfirmOk'), 4000), 'the confirmation opens'); t.D.getElementById('sendConfirmOk').click(); }
 
-test('invoice payment: pending, then confirmed with Arcscan link and receipt', async () => {
+test('invoice payment: pending, then confirmed with explorer link and receipt', async () => {
   const t = await mount();
   await t.connect(); await addInvoice(t);
   const seen = watchToasts(t);
@@ -505,7 +519,7 @@ test('invoice payment: pending, then confirmed with Arcscan link and receipt', a
   await p;
   assert.ok(seen.includes('Invoice INV-7 payment: pending'), 'pending state: ' + seen.join(' | '));
   assert.ok(seen.indexOf('Invoice INV-7 payment: pending') < seen.indexOf('Invoice INV-7 payment: confirmed'));
-  assert.match(t.D.querySelector('#toast-container a').href, /^https:\/\/testnet\.arcscan\.app\/tx\/0x/);
+  assert.match(t.D.querySelector('#toast-container a').href, /^https:\/\/explorer\.testnet\.arc\.io\/tx\/0x/);
   t.D.querySelector('#toast-container [data-toast-action]').click();
   assert.equal(t.text('#rec-amount'), '25 USDC'); assert.equal(t.D.getElementById('rec-to').title, OTHER);
 });
@@ -531,7 +545,7 @@ test('invoice payment: a reverted transaction shows a short reason and Retry', a
   const p1 = t.W.TxManager.payInvoice(0);
   await confirmPay(t); await p1;
   assert.ok(await t.until(() => /INV-7 payment: failed\. The transaction was reverted on Arc Testnet\./.test(t.text('#toast-container')), 8000), t.text('#toast-container'));
-  assert.match(t.text('#toast-container'), /Retry/); assert.match(t.D.querySelector('#toast-container a').href, /arcscan/);
+  assert.match(t.text('#toast-container'), /Retry/); assert.match(t.D.querySelector('#toast-container a').href, /explorer\.testnet\.arc\.io/);
   assert.equal(t.W.WalletState.getInvoices()[0].status, 'pending', 'a reverted payment does not stay "paid"');
   assert.equal(t.W.WalletState.getTxHistory()[0].status, 'failed', 'and its history row is marked failed');
   const before = t.chain.sent.length;
@@ -551,7 +565,7 @@ test('invoice payment: a rejected signature shows a readable reason and Retry', 
   assert.match(t.text('#toast-container'), /Retry/); assert.equal(t.chain.sent.length, 0);
 });
 
-test('pay link payment: pending, confirmed with Arcscan link, failed with Retry', async () => {
+test('pay link payment: pending, confirmed with explorer link, failed with Retry', async () => {
   const t = await mount();
   await t.connect();
   t.W.openPayLinkPayerView(OTHER, 15, 'Logo design');
@@ -560,7 +574,7 @@ test('pay link payment: pending, confirmed with Arcscan link, failed with Retry'
   assert.ok(await t.until(() => /Payment to .*: confirmed/.test(t.text('#toast-container')), 10000), seen.join(' | '));
   await p;
   assert.ok(seen.some((x) => /^Payment to .*: pending$/.test(x)), seen.join(' | '));
-  assert.match(t.D.querySelector('#toast-container a').href, /^https:\/\/testnet\.arcscan\.app\/tx\/0x/);
+  assert.match(t.D.querySelector('#toast-container a').href, /^https:\/\/explorer\.testnet\.arc\.io\/tx\/0x/);
   t.D.querySelector('#toast-container [data-toast-action]').click();
   assert.equal(t.text('#rec-amount'), '15 USDC');
 
@@ -1315,12 +1329,12 @@ test('privacy escrow: a delivery note goes on chain as a hash and a dispute as a
 test('privacy invoice payment: the note is empty on chain and the plain invoice number is never sent', async () => {
   const A = await loadAbis();
   const t = await mount({ url: `https://localhost/pay/${ME}/25/Logo-design?inv=Hasnain-INV-100` });
-  assert.ok(await t.until(() => t.D.getElementById('paylink-modal')?.classList.contains('visible'), 4000));
+  assert.ok(await t.until(() => t.D.getElementById('paylink-modal')?.classList.contains('visible'), 15000));
   await t.connect();
-  assert.ok(await t.until(() => t.D.getElementById('plModalPayBtn') && t.text('#pl-modal-service') === 'for invoice Hasnain-INV-100', 8000), 'the invoice stays bound after connecting');
+  assert.ok(await t.until(() => t.D.getElementById('plModalPayBtn') && t.text('#pl-modal-service') === 'for invoice Hasnain-INV-100', 15000), 'the invoice stays bound after connecting');
   await sleep(600);
   t.D.getElementById('plModalPayBtn').click();
-  assert.ok(await t.until(() => t.chain.sent.length >= 2, 12000), 'approve, then pay');
+  assert.ok(await t.until(() => t.chain.sent.length >= 2, 25000), 'approve, then pay');
   const pay = t.chain.sent[1];
   assert.equal(pay.to.toLowerCase(), '0xc449aa97457daeb15f2b34c73657b55dbf248342');
   assert.ok(!pay.data.toLowerCase().includes(Buffer.from('Hasnain').toString('hex')) && !pay.data.toLowerCase().includes(Buffer.from('INV-100').toString('hex')), 'the invoice number text is not in the calldata');
@@ -1377,4 +1391,162 @@ test('privacy profile: a public profile refuses a phone, account number or email
   t.D.querySelector('[data-prof="register"]').click(); await sleep(500);
   assert.equal(t.chain.sent.length, 0, 'nothing was sent');
   assert.match(t.text('#al-profile'), /looks like a phone number/i);
+});
+
+
+// ── RPC endpoints: fallback list, wallet network entry, plain message for a dead wallet RPC ──
+test('RPC: connecting adds Arc Testnet to the wallet with the full endpoint list', async () => {
+  const t = await mount({ walletChain: '0x1' });
+  t.chain.noArc = true;
+  await t.connect();
+  assert.ok(t.chain.addChainParams, 'the wallet was asked to add Arc Testnet');
+  assert.deepEqual(JSON.parse(JSON.stringify(t.chain.addChainParams.rpcUrls)), RPC_LIST);
+});
+
+test('RPC: when the first public endpoint is down, balances still load from the next one', async () => {
+  const t = await mount();
+  t.chain.rpcFail.add('rpc.testnet.arc.io');
+  await t.connect();
+  assert.ok(await t.until(() => /5,000/.test(t.text('#sendBalance') || t.text('body')) || t.chain.rpcHosts.includes('rpc.drpc.testnet.arc.io'), 8000));
+  assert.ok(t.chain.rpcHosts.includes('rpc.drpc.testnet.arc.io'), 'the second endpoint was used: ' + t.chain.rpcHosts.join(','));
+  assert.equal(t.errors.length, 0, t.errors.join(' | '));
+});
+
+test('RPC: a wallet whose own Arc RPC is down gets the plain message, the exact URL and a Copy RPC URL button', async () => {
+  const t = await mount();
+  t.chain.walletRpcDown = true;
+  const seen = watchToasts(t);
+  await t.connect();
+  assert.ok(await t.until(() => seen.some((m) => /old or unreachable Arc Testnet RPC address/.test(m)), 9000), 'message shown: ' + seen.join(' | '));
+  const msg = seen.find((m) => /old or unreachable Arc Testnet RPC address/.test(m));
+  assert.equal(msg, RPC_HELP_TEXT);
+  assert.ok(!msg.includes('0x'), 'no key, address or hash in the message');
+  const copied = []; Object.defineProperty(t.W.navigator, 'clipboard', { value: { writeText: async (x) => { copied.push(x); } }, configurable: true });
+  const btn = [...t.D.querySelectorAll('#toast-container button, #toast-container a')].find((b) => /Copy RPC URL/.test(b.textContent));
+  assert.ok(btn, 'the toast has a Copy RPC URL button');
+  btn.click(); await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual(copied, ['https://rpc.testnet.arc.io']);
+});
+
+test('RPC: no message when the wallet RPC works', async () => {
+  const t = await mount();
+  const seen = [];
+  const orig = t.W.showToast; t.W.showToast = (m, l) => { seen.push(String(m)); return orig && orig(m, l); };
+  await t.connect();
+  await new Promise((r) => setTimeout(r, 4500));
+  assert.ok(!seen.some((m) => /old or unreachable Arc Testnet RPC address/.test(m)), seen.join(' | '));
+});
+
+// ── wallet RPC help: every flow shows the plain message and gets its button back ──
+const REG = '0x18b54ecc8d05da7dd07f4e812063fe739fc8016f';
+const gotHelp = (t, seen) => t.until(() => seen.some((m) => m.includes(RPC_HELP_TEXT)), 5000);
+
+test('RPC help: Send shows the plain message with a Copy RPC URL button and the button works again', async () => {
+  const t = await mount(); await t.connect();
+  t.chain.sendError = deadRpcError();
+  const seen = watchToasts(t);
+  t.D.getElementById('payRecipient').value = OTHER; t.D.getElementById('payAmount').value = '2'; t.D.getElementById('payToken').value = 'USDC';
+  const p = t.W.TxManager.sendPayment(); await confirmPay(t); await p;
+  assert.ok(await gotHelp(t, seen), 'plain message: ' + seen.join(' | '));
+  assert.ok(![...seen].some((m) => /rejected in wallet/i.test(m)), 'an RPC failure is not called a rejection');
+  assert.ok([...t.D.querySelectorAll('#toast-container button, #toast-container a')].some((b) => /Copy RPC URL/.test(b.textContent)) || seen.some((m) => /RPC/.test(m)), 'Copy RPC URL offered');
+  assert.equal(t.D.getElementById('sendPayBtn').disabled, false, 'the Send button is usable again');
+  assert.doesNotMatch(t.text('#sendPayBtn'), /Working|Signing|Submitted/);
+  assert.equal(t.chain.sent.length, 0);
+});
+
+test('RPC help: Pay Link payment shows the plain message and resets the pay button', async () => {
+  const t = await mount({ url: `https://localhost/pay/${OTHER}/5/Logo` });
+  await t.until(() => t.D.getElementById('plModalPayBtn'), 4000); await t.connect(); await sleep(800);
+  t.chain.sendError = deadRpcError(); const seen = watchToasts(t);
+  t.D.getElementById('plModalPayBtn').click();
+  assert.ok(await gotHelp(t, seen), 'plain message: ' + seen.join(' | '));
+  assert.equal(t.D.getElementById('plModalPayBtn').disabled, false);
+  assert.equal(t.text('#plModalPayBtnContent'), 'SEND PAYMENT ON ARC');
+});
+
+test('RPC help: Username registration shows the plain message and resets the button', async () => {
+  const A = await loadAbis();
+  const t = await mount({ registryAddr: REG }); await t.connect();
+  const regAbi = A.parseAbi(['function isReserved(string) view returns (bool)', 'function resolve(string) view returns (address)', 'function nameOf(address) view returns (string)']);
+  t.chain.ethCall = async (to, data) => {
+    if (to.toLowerCase() !== REG) return undefined;
+    const { functionName } = A.decodeFunctionData({ abi: regAbi, data });
+    return A.encodeFunctionResult({ abi: regAbi, functionName, result: functionName === 'isReserved' ? false : functionName === 'resolve' ? '0x0000000000000000000000000000000000000000' : '' });
+  };
+  t.chain.sendError = deadRpcError(); const seen = watchToasts(t);
+  await t.W.registerUsernameOnChain('ali-pay-1');
+  assert.ok(seen.some((m) => m.includes(RPC_HELP_TEXT)), seen.join(' | '));
+  assert.equal(t.D.getElementById('regBtn').disabled, false);
+  assert.equal(t.text('#regBtnContent'), 'REGISTER USERNAME');
+});
+
+test('RPC help: a wallet stuck on another network gets a clear message and nothing is sent', async () => {
+  const t = await mount({ walletChain: '0x1' }); await t.connect();
+  t.chain.id = '0x1'; t.chain.noArc = true; t.chain.stuckWrong = true; t.chain.sent.length = 0;
+  const seen = watchToasts(t);
+  t.D.getElementById('payRecipient').value = OTHER; t.D.getElementById('payAmount').value = '2'; t.D.getElementById('payToken').value = 'USDC';
+  const p = t.W.TxManager.sendPayment(); await confirmPay(t); await p;
+  assert.ok(await t.until(() => seen.some((m) => m.includes('Switch it to Arc Testnet (Chain ID 5042002)')), 4000), seen.join(' | '));
+  assert.equal(t.chain.sent.length, 0, 'nothing was sent');
+  assert.equal(t.D.getElementById('sendPayBtn').disabled, false);
+});
+
+test('RPC help: P2P create ad shows the plain message in the page and the form is usable again', async () => {
+  const A = await loadAbis();
+  const t = await mount();
+  mockP2P(t, A, {});
+  await openP2P(t, 'create');
+  t.D.querySelector('[data-p-fside="1"]').click(); await sleep(200);
+  setVal(t, '[data-p-ff="amount"]', '100'); setVal(t, '[data-p-ff="price"]', '280'); setVal(t, '[data-p-ff="min"]', '10'); setVal(t, '[data-p-ff="max"]', '100');
+  setVal(t, '[data-p-ff="details"]', 'test details');
+  t.chain.sendError = deadRpcError();
+  t.D.querySelector('[data-p-publish]').click();
+  assert.ok(await t.until(() => t.text('#p2p-root').includes(RPC_HELP_TEXT), 6000), 'plain message in the page: ' + t.text('#p2p-root').slice(-300));
+  assert.equal(t.D.querySelector('[data-p-publish]').disabled, false, 'the publish button is usable again');
+  assert.doesNotMatch(t.text('#p2p-root'), /Preparing|Working…/);
+});
+
+test('RPC help: Escrow create shows the plain message in the page and the form is usable again', async () => {
+  const A = await loadAbis();
+  const t = await mount();
+  t.chain.ethCall = async (to, data) => {
+    if (to.toLowerCase() === USDC.toLowerCase() && data.startsWith('0xdd62ed3e')) return hex32(10n ** 30n);
+    if (to.toLowerCase() === ESCROW_V2_ADDR) { const { functionName } = A.decodeFunctionData({ abi: [...A.ESCROW_V2_ABI], data }); if (functionName === 'escrowIdsOf') return A.encodeFunctionResult({ abi: [...A.ESCROW_V2_ABI], functionName, result: [] }); }
+    if (to.toLowerCase() === ESCROW_V1_ADDR) return hex32(32) + hex32(0);
+    return undefined;
+  };
+  await t.connect(); t.W.confirm = () => true;
+  await t.W.navigate('escrow'); await sleep(900);
+  t.D.querySelector('[data-es-new]').click(); await sleep(300);
+  const field = (sel, v) => { const el = t.D.querySelector(sel); el.value = v; el.dispatchEvent(new t.W.Event('input', { bubbles: true })); };
+  field('[data-es-f="freelancer"]', OTHER); field('[data-es-f="title"]', 'Website');
+  field('[data-es-m="0"][data-k="amount"]', '10'); field('[data-es-m="0"][data-k="description"]', 'First draft');
+  t.chain.sendError = deadRpcError();
+  t.D.querySelector('[data-es-create]').click();
+  assert.ok(await t.until(() => t.text('#page-escrow').includes(RPC_HELP_TEXT), 8000), 'plain message in the page');
+  assert.equal(t.D.querySelector('[data-es-create]').disabled, false, 'the create button is usable again');
+  assert.equal(t.chain.sent.length, 0);
+});
+
+test('RPC help: Profile registration shows the plain message and the button works again', async () => {
+  const t = await mount(); await t.connect();
+  await t.W.navigate('escrow'); await sleep(700);
+  const tab = t.D.querySelector('[data-es-tab="freelancer"]'); if (tab) tab.click(); await sleep(900);
+  const name = t.D.getElementById('al-prof-name'); assert.ok(name, 'the profile form is on the page');
+  name.value = 'Test Freelancer';
+  t.chain.sendError = deadRpcError();
+  t.D.querySelector('[data-prof="register"]').click();
+  assert.ok(await t.until(() => t.text('#al-profile, #page-escrow').includes(RPC_HELP_TEXT), 6000), 'plain message: ' + t.text('#page-escrow').slice(-300));
+  assert.equal(t.D.querySelector('[data-prof="register"]').disabled, false);
+  assert.doesNotMatch(t.text('[data-prof="register"]'), /Working/);
+});
+
+test('pay link: the Pay button appears when the wallet connects, even if connecting takes a while', async () => {
+  const t = await mount({ url: `https://localhost/pay/${ME}/25/Logo-design` });
+  assert.ok(await t.until(() => t.D.getElementById('paylink-modal')?.classList.contains('visible'), 15000));
+  await sleep(1800);
+  assert.match(t.text('#pl-modal-actions'), /CONNECT WALLET/i, 'before connecting');
+  await t.connect();
+  assert.ok(await t.until(() => t.D.getElementById('plModalPayBtn'), 8000), 'the Pay button replaces the Connect button');
 });

@@ -54,7 +54,7 @@ bun run dev
 
 ## Site copy and links
 - Pay link format everywhere: https://arclance.xyz/pay/<username-or-address>/<amount>/<label> (src/legacy/lib-paylink.js). vercel.json rewrites /pay/* to the app.
-- Footer, GitHub, X and Arcscan links: src/config/site.ts. Docs "Last verified" date is in index.html.
+- Footer, GitHub, X and explorer links: src/config/site.ts. Docs "Last verified" date is in index.html.
 - Local-currency rates are never hard-coded: they load from open.er-api.com and show "Rate unavailable" when the fetch fails.
 
 ## Invoice payments, escrow v2, reputation (added in feat/invoice-escrow-reputation)

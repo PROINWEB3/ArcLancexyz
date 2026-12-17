@@ -1,6 +1,6 @@
 // Swap through Circle App Kit, run from the browser with the user's own wallet (EIP-1193). Needs no key.
-// Real estimate from the SDK, allowance handled by the SDK, result with an Arcscan link. Nothing is faked.
-import { ARC, arcAltTxUrl } from '../config/chain-config';
+// Real estimate from the SDK, allowance handled by the SDK, result with an explorer link. Nothing is faked.
+import { ARC, arcTxUrl } from '../config/chain-config';
 import { esc, $, fmtAmount, tokIcon, bindMenu, menuBoxStyle, menuItemStyle, statusBadge } from './lib-ui.js';
 import { saveSwapRecord } from '../lib/stablefx';
 import {
@@ -8,7 +8,8 @@ import {
   normalizeAmountIn, estimatedRate, gasShortfall, explainAkError,
 } from '../lib/appkit-swap';
 import { estimateWithAppKit, swapWithAppKit } from '../lib/appkit-sdk';
-import { ensureArcWallet } from './lib-tx.js';
+import { ensureArcWallet, explainTxError } from './lib-tx.js';
+import { isWalletRpcError } from '../lib/evm';
 
 const NAMES = { USDC: 'USD Coin', EURC: 'Euro Coin', cirBTC: 'Circle Wrapped Bitcoin' };
 const ak = {
@@ -197,7 +198,7 @@ function renderRun() {
   const el = $('ak-run'); if (!el) return;
   const r = ak.run;
   if (!r) { el.innerHTML = ''; return; }
-  const link = r.txHash ? `<a href="${esc(arcAltTxUrl(r.txHash))}" target="_blank" rel="noopener" style="color:var(--yellow);font-size:12px">View on Arcscan ↗</a>` : '';
+  const link = r.txHash ? `<a href="${esc(arcTxUrl(r.txHash))}" target="_blank" rel="noopener" style="color:var(--yellow);font-size:12px">View on explorer ↗</a>` : '';
   const badge = statusBadge(r.state === 'confirmed' ? 'ok' : r.state === 'failed' ? 'fail' : 'pending', r.state === 'working' ? 'waiting for wallet' : r.state);
   el.innerHTML = `<div class="info-box" style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><strong style="font-size:13px">Swap status</strong>${badge}</div><div style="font-size:12px;color:var(--text2);line-height:1.6">${esc(r.text)}</div>${link}</div>`;
 }
@@ -238,7 +239,7 @@ export function update() {
 async function onPrimary() {
   const action = $('ak-btn').dataset.action;
   if (action === 'connect') { WalletManager.openModal(); return; }
-  if (action === 'switch') { try { await ensureArcWallet(); WalletState.triggerChainSync(); } catch (e) { ak.err = explainAkError(e).message; } update(); return; }
+  if (action === 'switch') { try { await ensureArcWallet(); WalletState.triggerChainSync(); } catch (e) { ak.err = isWalletRpcError(e) ? explainTxError(e) : explainAkError(e).message; } update(); return; }
   if (action === 'retry') { ak.failedKey = ''; ak.err = ''; update(); return; }
   if (action === 'swap') {
     if (Date.now() - ak.estAt > ESTIMATE_MAX_AGE_MS) { ak.estKey = ''; ak.est = null; update(); return; } // too old: ask again first
@@ -273,12 +274,12 @@ async function doSwap() {
       status: state
     });
     if (ak.ctx.renderHistory) ak.ctx.renderHistory();
-    if (res.txHash && typeof showToast === 'function') showToast(`Swap ${state}`, { url: arcAltTxUrl(res.txHash), label: 'View on Arcscan' });
+    if (res.txHash && typeof showToast === 'function') showToast(`Swap ${state}`, { url: arcTxUrl(res.txHash), label: 'View on explorer' });
     ak.amount = ''; $('ak-amount').value = ''; ak.est = null; ak.estKey = '';
     WalletState.triggerChainSync(res.txHash || undefined);
   } catch (e) {
     const info = explainAkError(e);
-    ak.run = { state: 'failed', text: info.message };
+    ak.run = { state: 'failed', text: isWalletRpcError(e) ? explainTxError(e) : info.message };
     console.error('[swap] App Kit swap failed:', info.code ?? '', info.kind);
   }
   ak.busy = false; update();

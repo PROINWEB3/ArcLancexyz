@@ -5,7 +5,7 @@ import { ARC } from '../config/chain-config';
 import { isRegistryConfigured, resolveNameOnChain, formatShortAddr } from './16-rates-username.js';
 import { payInvoiceOnchain, invoicePayReady } from './lib-invoice-pay.js';
 import { invoiceRefOf, invoiceUnits } from '../lib/invoice-v2';
-import { errorMessage } from '../lib/evm';
+import { explainTxError } from './lib-tx.js';
 
 let sendResolveSeq = 0;
 
@@ -267,12 +267,26 @@ function openPayLinkPayerView(walletAddress, amount, service, displayName, meta 
   
   updatePayLinkModalActions();
   modal.classList.add('visible');
+  watchPayLinkConnection();
 }
 
 function closePayLinkPayerView() {
   const modal = document.getElementById('paylink-modal');
   if (modal) modal.classList.remove('visible');
   window.location.hash = '';
+}
+
+let payLinkWatch = null;
+// The wallet can finish connecting at any time (the user may take a while to approve it), so keep the buttons in step with it while the dialog is open.
+function watchPayLinkConnection() {
+  if (payLinkWatch) clearInterval(payLinkWatch);
+  let was = WalletState.connected();
+  payLinkWatch = setInterval(() => {
+    const m = document.getElementById('paylink-modal');
+    if (!m || !m.classList.contains('visible')) { clearInterval(payLinkWatch); payLinkWatch = null; return; }
+    const now = WalletState.connected();
+    if (now !== was) { was = now; updatePayLinkModalActions(); }
+  }, 400);
 }
 
 function updatePayLinkModalActions() {
@@ -331,7 +345,7 @@ async function executePayLinkPayment() {
       WalletState.triggerChainSync(hash);
       setTimeout(() => { closePayLinkPayerView(); if (btn0 && cnt0) { btn0.disabled = false; cnt0.textContent = 'SEND PAYMENT ON ARC'; } }, 2000);
     } catch (err) {
-      showToast(errorMessage(err));
+      showToast(explainTxError(err));
       if (btn0 && cnt0) { btn0.disabled = false; cnt0.textContent = 'SEND PAYMENT ON ARC'; }
     }
     return;

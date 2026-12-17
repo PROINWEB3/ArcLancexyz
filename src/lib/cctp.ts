@@ -1,5 +1,5 @@
 import { decodeFunctionResult, encodeFunctionData, pad, parseAbi } from 'viem'
-import { CCTPX, IRIS_API_URL, bridgeTokenAddress, type BridgeChain, type BridgeToken } from '../config/chain-config'
+import { CCTPX, IRIS_API_URL, bridgeTokenAddress, rpcEndpoints, type BridgeChain, type BridgeToken } from '../config/chain-config'
 import { ethCall } from './evm'
 
 const ERC20_ABI = parseAbi([
@@ -59,7 +59,7 @@ export async function readBalance(chain: BridgeChain, owner: string, token: Brid
   const address = bridgeTokenAddress(chain, token)
   if (!address) throw new Error(`${token} is not available on ${chain.name}`)
   const data = encodeFunctionData({ abi: ERC20_ABI, functionName: 'balanceOf', args: [owner as `0x${string}`] })
-  const result = await ethCall(chain.rpcUrl, address, data)
+  const result = await ethCall(rpcEndpoints(chain), address, data)
   if (result.length < 66) throw new Error('Empty balance response')
   return decodeFunctionResult({ abi: ERC20_ABI, functionName: 'balanceOf', data: result as `0x${string}` })
 }
@@ -68,7 +68,7 @@ export async function readAllowance(chain: BridgeChain, owner: string, token: Br
   const address = bridgeTokenAddress(chain, token)
   if (!address) throw new Error(`${token} is not available on ${chain.name}`)
   const data = encodeFunctionData({ abi: ERC20_ABI, functionName: 'allowance', args: [owner as `0x${string}`, spenderFor(chain, token) as `0x${string}`] })
-  const result = await ethCall(chain.rpcUrl, address, data)
+  const result = await ethCall(rpcEndpoints(chain), address, data)
   if (result.length < 66) throw new Error('Empty allowance response')
   return decodeFunctionResult({ abi: ERC20_ABI, functionName: 'allowance', data: result as `0x${string}` })
 }
@@ -133,7 +133,7 @@ export function encodeCctpxTransfer(p: CctpxTransferParams): `0x${string}` {
 /** True when the CCTP message with this event nonce was already minted on the destination chain. */
 export async function isNonceUsed(chain: BridgeChain, eventNonce: string): Promise<boolean> {
   const data = encodeFunctionData({ abi: MESSAGE_TRANSMITTER_ABI, functionName: 'usedNonces', args: [eventNonce as `0x${string}`] })
-  const result = await ethCall(chain.rpcUrl, chain.messageTransmitterV2, data)
+  const result = await ethCall(rpcEndpoints(chain), chain.messageTransmitterV2, data)
   if (result.length < 66) return false
   return decodeFunctionResult({ abi: MESSAGE_TRANSMITTER_ABI, functionName: 'usedNonces', data: result as `0x${string}` }) > 0n
 }

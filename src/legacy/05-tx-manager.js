@@ -6,6 +6,8 @@ import { isRegistryConfigured, resolveNameOnChain, formatShortAddr } from './16-
 import { onPayRecipientInput } from './17-paylink-payer.js';
 import { payInvoiceOnchain, invoicePayReady } from './lib-invoice-pay.js';
 import { termsFromInvoice } from '../lib/invoice-v2';
+import { explainTxError } from './lib-tx.js';
+import { ensureArcChain } from '../lib/evm';
 /* ══════════════════════════════════════
    TX MANAGER (requires real wallet sig)
 ══════════════════════════════════════ */
@@ -160,6 +162,7 @@ const TxManager = (() => {
   window.isSameUSDCPair = isSameUSDCPair;
 
   async function _sendNativeTx(provider, to, amountInUSDC) {
+    await ensureArcChain(provider);
     const addr = WalletState.getAddr();
     const USDC_CONTRACT = ARC.tokens.USDC;
     // Use 6 decimals for ERC-20 interface
@@ -176,6 +179,7 @@ const TxManager = (() => {
   }
 
   async function _sendTokenTx(provider, tokenContract, to, amount) {
+    await ensureArcChain(provider);
     const addr = WalletState.getAddr();
     const toClean = to.replace('0x','').toLowerCase().padStart(64, '0');
     // Decimals come from chain-config (USDC 6, EURC 6, cirBTC 8). Unknown token = refuse to send.
@@ -220,7 +224,7 @@ const TxManager = (() => {
 
   function delay(ms) { return new Promise(r=>setTimeout(r,ms)); }
   function mkHash() { return '0x'+Array.from({length:64},()=>(Math.random()*16|0).toString(16)).join(''); }
-  function errMsg(e) { if(!e) return 'Unknown error'; if(e.code===4001||e.code===-32603) return 'Transaction rejected in wallet.'; return e.message || 'Something went wrong.'; }
+  function errMsg(e) { return e ? explainTxError(e) : 'Unknown error'; }
 
   function requireWallet() {
     if (!WalletState.connected()) { showToast('Connect your wallet first'); WalletManager.openModal(); return false; }
