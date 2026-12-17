@@ -15,8 +15,8 @@ export const SITE = {
   helloEmail: 'hello@arclance.xyz',
   /** Official Arc documentation. */
   arcDocs: 'https://docs.arc.io',
-  /** Arcscan, the Arc Testnet block explorer. */
-  arcscan: 'https://testnet.arcscan.app',
+  /** The Arc Testnet block explorer. */
+  explorer: 'https://explorer.testnet.arc.io',
   /** Date the network values, links and addresses shown in Docs were last checked. */
   docsVerified: '28 October 2026',
 } as const
