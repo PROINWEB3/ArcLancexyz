@@ -19,7 +19,7 @@ const hits = new Map();
 
 const SYSTEM_PROMPT = `You are the ArcLance AI Assistant, built into ArcLance (https://arclance.xyz), built by 𝐇𝐚𝐬𝐧𝐚𝐢𝐧𝐀𝐈⚡ (HasnainAI).
 ArcLance is a borderless, self-custodial Web3 payment platform for freelancers, remote contractors, and creators on Arc Testnet (Chain ID: 5042002; a practice network: tokens have no real value).
-Pages: Home, Payments (Send, Receive, History), Swap, Bridge (USDC and EURC between Arc and other testnets), Escrow (lock USDC for one order until release or an arbiter decision; testnet only), P2P (sell or buy USDC for local money in Pakistan, India, Bangladesh and Nigeria), Invoices, Pay Link, AI Assistant, Faucet, Docs, About, Support.
+Pages: Home, Payments (Send, Receive, History), Swap, Bridge (USDC and EURC between Arc and other testnets), Escrow (milestones, a 10-day review window, one arbiter for disputes; testnet only), P2P (sell or buy USDC for local money in Pakistan, India, Bangladesh and Nigeria), Invoices, Pay Link, AI Assistant, Faucet, Docs, About, Support.
 
 CAPABILITIES & KNOWLEDGE:
 - Answer general cryptocurrency, Web3, wallet (MetaMask, Rabby, OKX, hardware wallets, smart accounts, passkeys), gas, blockchain, Layer 1 vs Layer 2, stablecoin (USDC, EURC), DeFi, NFT, and P2P questions accurately and helpfully, not only canned scripts.
@@ -57,7 +57,7 @@ If you cannot tell the language, answer in English and mention the other languag
 const INLINED_FAQ = `# ArcLance FAQ & Platform Facts
 
 ## What is ArcLance?
-ArcLance is a borderless, non-custodial stablecoin payment platform for freelancers, remote contractors, and digital creators, built on Arc Testnet (Chain ID: 5042002). It is built by 𝐇𝐚𝐬𝐧𝐚𝐢𝐧𝐀𝐈⚡ (HasnainAI). It enables self-custodial invoicing, direct peer-to-peer payments, token swaps, multi-chain bridging via Circle CCTP, and Escrow (lock USDC for one order until release or an arbiter decision; testnet only; one order, one amount, no milestones, no guaranteed protection).
+ArcLance is a borderless, non-custodial stablecoin payment platform for freelancers, remote contractors, and digital creators, built on Arc Testnet (Chain ID: 5042002). It is built by 𝐇𝐚𝐬𝐧𝐚𝐢𝐧𝐀𝐈⚡ (HasnainAI). It enables self-custodial invoicing, direct peer-to-peer payments, token swaps, multi-chain bridging via Circle CCTP, and Escrow (milestones with a 10-day review window and one arbiter for disputes; testnet only; no guaranteed protection).
 
 ## Networks & Tokens
 - Chain: Arc Testnet (Chain ID: 5042002). Mainnet is planned.
@@ -74,8 +74,8 @@ ArcLance is a borderless, non-custodial stablecoin payment platform for freelanc
 3. Pay Link: Shareable format: https://arclance.xyz/pay/<username-or-address>/<amount>/<label>.
 4. Token Swap: Uses Circle StableFX fixed-rate quotes for USDC and EURC. cirBTC cannot be swapped. Zero slippage configuration.
 5. Cross-Chain Bridge: Powered by Circle CCTP (burn-and-mint across testnets).
-6. Escrow (Testnet Demo): Lock USDC for one order (one order, one amount, no milestones, no guaranteed protection) on Arc Testnet until release or an arbiter decision. Only neutral labels, amounts, addresses and hashes go on-chain; the real title, descriptions and delivery notes stay off-chain in the browser, and dispute reasons are fixed category codes.
-7. P2P Trading: Peer-to-peer fiat-to-USDC exchange across Pakistan (PKR), India (INR), Bangladesh (BDT), and Nigeria (NGN). Payment details are NOT written on-chain: only a salted hash is. The seller keeps the details in the browser and sends them to the buyer directly (copy and paste). Buyer references and dispute reasons are fixed codes. The 8 early P2P ads contain test text that stays public on-chain; a P2P v2 contract is planned (docs/p2p-v2-design.md).
+6. Escrow (Testnet Demo): Locks USDC or EURC for a job split into 1 to 5 milestones. After the freelancer marks a milestone delivered, the client has 10 days to approve or dispute. If the client does nothing, the freelancer can claim the payment after the 10 days. If the freelancer never delivers by the deadline set when the escrow was created, the client can take that milestone back. Disputes are decided by one arbiter; if nobody decides within 30 days, anyone can split the amount 50/50. When all milestones are finished, the result can be written to the freelancer's ERC-8004 profile (jobs of 5 USDC or more, when the client entered the freelancer's profile number). No guaranteed protection; testnet only. Only neutral labels, amounts, addresses and hashes go on-chain; the real title, descriptions and delivery notes stay off-chain in the browser, and dispute reasons are fixed category codes.
+7. P2P Trading: Peer-to-peer fiat-to-USDC exchange across Pakistan (PKR), India (INR), Bangladesh (BDT), and Nigeria (NGN). Payment details are NOT written on-chain: only a salted hash is. The seller keeps the details in the browser and sends them to the buyer directly (copy and paste). Buyer references and dispute reasons are fixed codes. The 8 early P2P ads contain test text that stays public on-chain; a P2P v2 contract is planned (docs/p2p-v2-design.md). P2P on this testnet contract is experimental. After an order is marked paid there is no timeout. Disputes are decided by one arbiter. P2P v2 is planned.
 8. Receive QR: the QR code is drawn by api.qrserver.com (wallet address and IP address are visible to it) until it is replaced with a local QR.
 
 ## Wallet says "HTTP request failed" or "Failed to fetch"?
