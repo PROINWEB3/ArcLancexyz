@@ -16,11 +16,13 @@ ArcLance is a borderless, non-custodial stablecoin payment platform for freelanc
 1. **Payments (Send & Receive):**
    - Direct transfer of USDC, EURC, and cirBTC.
    - Non-custodial: transfers execute directly via the user's connected Web3 wallet (MetaMask, Rabby, OKX, etc.) or passkey.
-   - Every transaction generates a verifiable link on Arcscan (https://testnet.arcscan.app).
+   - Every transaction generates a verifiable link on the Arc explorer (https://explorer.testnet.arc.io).
+   - The Receive QR code is drawn by api.qrserver.com, which receives the wallet address and the visitor's IP address. It will be replaced with a QR code made in the browser.
 2. **Invoices:**
    - Create downloadable PDF invoices with customizable line items and currency display.
-   - Invoices and usernames are stored locally in the user's browser (off-chain) for privacy with a 7-day session cache.
-   - Invoices are not stored on-chain or in a cloud database.
+   - Invoices are stored locally in the user's browser (off-chain) for privacy with a 7-day session cache.
+   - Invoices are not stored on-chain or in a cloud database. A paid invoice leaves only the payee, token, amount and an invoice hash on-chain.
+   - Usernames are recorded on-chain through the UsernameRegistry contract (0x18B54eCC8D05Da7DD07F4E812063fE739fC8016F). The link between a username and a wallet address is public and permanent, so users should not use real names or private text as usernames.
 3. **Pay Link:**
    - Shareable link format: `https://arclance.xyz/pay/<username-or-address>/<amount>/<label>`.
    - Clients open the link, connect their wallet, and pay directly to the freelancer's wallet address.
@@ -35,9 +37,20 @@ ArcLance is a borderless, non-custodial stablecoin payment platform for freelanc
 6. **Escrow (Testnet Demo):**
    - Locks USDC for a single order (one order, one amount, no milestones, no guaranteed protection) on Arc Testnet.
    - Released by client approval, auto-release delay, or single arbiter decision upon dispute.
+   - Only neutral labels (for example "Escrow job", "Milestone 1"), amounts, addresses and hashes go on-chain. The real title, descriptions and delivery notes stay off-chain in the browser, and dispute reasons are fixed category codes.
 7. **P2P Trading:**
    - Peer-to-peer fiat-to-USDC exchange with local payment methods across Pakistan (PKR), India (INR), Bangladesh (BDT), and Nigeria (NGN).
    - Contract holds USDC in escrow until seller confirms payment receipt.
+   - Payment details are NOT written on-chain. Only a salted hash is. The seller keeps the details in the browser and sends them to the buyer directly (copy and paste); the buyer's page checks them against the hash. Buyer references and dispute reasons are fixed codes.
+   - The 8 early P2P ads contain test text that stays public on-chain; a P2P v2 contract is planned (docs/p2p-v2-design.md).
+
+## Wallet says "HTTP request failed" or "Failed to fetch"?
+- **What it means:** your wallet could not reach the RPC address it has saved for Arc Testnet. This usually happens when Arc Testnet was added to the wallet by hand with an old address (the old Arc RPC host on the `.network` domain no longer exists). ArcLance itself uses working endpoints, but your wallet uses its own saved one.
+- **The fix:** in your wallet, set the Arc Testnet RPC URL to `https://rpc.testnet.arc.io` with Chain ID `5042002`, currency symbol `USDC` (18 decimals) and explorer `https://explorer.testnet.arc.io`. ArcLance shows this message with a "Copy RPC URL" button when it detects the problem. Menu names differ between wallet versions.
+- **MetaMask:** open the network list, find Arc Testnet and open its settings (edit). Change the RPC URL to `https://rpc.testnet.arc.io`, save, and try again. If you cannot edit it, remove the Arc Testnet network and reconnect on ArcLance: it adds the network again with the right addresses.
+- **Rabby:** open the chain list or network settings, choose Arc Testnet and change its RPC URL to `https://rpc.testnet.arc.io`. Rabby can also keep several RPC addresses for one chain: select the working one.
+- **OKX Wallet:** OKX lets you pick the RPC when you confirm a transaction. On the confirm screen open the network or RPC selector and choose `https://rpc.testnet.arc.io`. You can also edit the Arc Testnet network in the wallet's network settings.
+- **Still failing?** Make sure the wallet is on Arc Testnet (Chain ID 5042002), wait a minute and try again, and check that you have test USDC for the network fee (Arc pays gas in USDC).
 
 ## Security & Safety Rules
 - **Never share your seed phrase, private key, or password with anyone.** ArcLance team members and official admins will never ask for them.

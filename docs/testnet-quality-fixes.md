@@ -40,7 +40,7 @@ The assistant's built-in answers (`knowledge.ts`, `lang-*.ts`) and the older gui
 
 ## Group 4: trust pages and navigation
 
-- 12 Footer: Docs, Terms, Privacy, About, Contact, Arcscan, GitHub (repo link), X (`23-site.js:40`). New pages: Terms, Privacy, About, Contact (`src/legacy/info-pages.js`, built by `26-pages.js`). Terms and Privacy state: testnet demo, non-custodial, no real funds, data stored in the browser, and USDC issuer risk including Circle blacklisting.
+- 12 Footer: Docs, Terms, Privacy, About, Contact, Explorer, GitHub (repo link), X (`23-site.js:40`). New pages: Terms, Privacy, About, Contact (`src/legacy/info-pages.js`, built by `26-pages.js`). Terms and Privacy state: testnet demo, non-custodial, no real funds, data stored in the browser, and USDC issuer risk including Circle blacklisting.
 - 13 "How to pay an ArcLance invoice": five steps (wallet, faucet, open the link, check address and network, connect and pay).
 - 14 Cash-out text: "Rules, taxes and legality ... depend on your country and can change ... not legal, tax or financial advice." (`content-patches.js`).
 - 15 "Roadmap (planned, no dates)": mainnet, saved data across devices, real on-chain escrow for invoices, local cash-out guides, each marked "Not available".

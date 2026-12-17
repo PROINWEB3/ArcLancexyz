@@ -21,12 +21,12 @@ Tests: `npm run test:swap` runs 40 tests (23 swap, 17 for this round). `bun run 
 - Escrow Protection subtitle: I did NOT use "locked in the escrow contract ... dispute within 72 hours". That toggle only tags the invoice in this browser and moves no funds, and the contract has no 72-hour window (the client can dispute before releasing). The text now says so and points to the Escrow page.
 
 ## 4. Facts and consistency
-- Docs RPC is `https://rpc.testnet.arc.network` (docs, faucet page). The app config still uses `rpc.testnet.arc.io`; both answer.
+- Docs and app both use `https://rpc.testnet.arc.io`. The older Arc RPC host on the `.network` domain no longer resolves and was removed. The app tries `rpc.testnet.arc.io`, then the dRPC, QuickNode and Blockdaemon endpoints (`src/config/chain-config.ts`).
 - Sidebar Arc docs link is `https://docs.arc.io` (checked, official).
 - One pay link format: `https://arclance.xyz/pay/<username-or-address>/<amount>/<label>`. Used by the invoice preview and copy, the Pay Link page, receipts, the username share link and the docs. `vercel.json` rewrites `/pay/*` so the links open. Older `#/pay/...` links still work. A username only resolves on the device that saved it, so links use the wallet address when there is no username.
 - Docs bridge: duplicate row removed; list renamed "Example routes" with a line pointing to the Bridge page.
 - Dashboard Networks: 3 (Arc, Ethereum Sepolia, Base Sepolia), same as Multi-Chain Balance.
-- Invoice escrow notice: the placeholder is replaced by the real ArcLanceEscrow address, linked to testnet.arcscan.app, with the note that real escrows are created on the Escrow page.
+- Invoice escrow notice: the placeholder is replaced by the real ArcLanceEscrow address, linked to explorer.testnet.arc.io, with the note that real escrows are created on the Escrow page.
 - Receipt: the fixed date is gone; `showReceipt` takes the transaction time.
 - Docs "Username Registry" is "Username tab"; the tab itself is now labelled USERNAME.
 - "USDC to USDT / Circle to Tether": that text does not exist in the page (USDT was removed earlier), so nothing to change.
@@ -43,7 +43,7 @@ Tests: `npm run test:swap` runs 40 tests (23 swap, 17 for this round). `bun run 
 ## 7. Empty and error states
 - "No transactions yet. Send or receive to see activity here.", "No username yet", "No activity yet".
 - Wrong network: a red notice under the banner with a "Switch to Arc Testnet" button (switch first, add the network if the wallet does not have it).
-- Toasts: pending, then confirmed or failed, with a "View on Arcscan" link for Send, Escrow, P2P and swap approvals. Bridge toasts link to the explorer of the network used (Arc links use Arcscan).
+- Toasts: pending, then confirmed or failed, with a "View on explorer" link for Send, Escrow, P2P and swap approvals. Bridge toasts link to the explorer of the network used (Arc links use the Arc explorer).
 - Send: rejects invalid addresses, the zero address and wrong checksums, then shows a summary (token, amount, recipient, network, fee) before the wallet is asked to sign. Cancel sends nothing. The transfer code itself is unchanged.
 
 ## 8. Invoices
@@ -54,7 +54,7 @@ Tests: `npm run test:swap` runs 40 tests (23 swap, 17 for this round). `bun run 
 - Cash Out Guide: "Rules on crypto differ by country. Check your local regulations. This is not financial advice."
 
 ## 10. Footer and meta
-- Footer: ArcLance, Docs, Arcscan, GitHub, X (@Arclancexyz), "Testnet build" (`src/config/site.ts`).
+- Footer: ArcLance, Docs, Explorer, GitHub, X (@Arclancexyz), "Testnet build" (`src/config/site.ts`).
 - Page titles such as "Swap | ArcLance". Meta description, Open Graph and Twitter tags, canonical link.
 
 ## 11. Mobile
