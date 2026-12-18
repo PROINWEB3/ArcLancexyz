@@ -29,6 +29,8 @@ ArcLance runs on Arc Testnet only (chain ID 5042002). All chain IDs, RPC and exp
 
 Copy `.env.example` to `.env`. Every variable is optional.
 
+Only the `VITE_` variables listed below reach the browser, each one on its own. Other variables, including the ones Vercel adds about the build (commit author, commit message, project IDs), are not included in the public script. If you add a new `VITE_` variable, also add it by name to the list in `src/config/chain-config.ts`.
+
 - `VITE_ESCROW_ADDRESS`: address of the milestone escrow contract on Arc Testnet. While empty, the Escrow page shows "Contract not deployed on this network".
 - `VITE_P2P_ADDRESS`: address of the P2P contract on Arc Testnet. While empty, the P2P page shows "Contract not deployed on this network".
 - `VITE_USERNAME_REGISTRY_ADDRESS` (optional): overrides the username registry. While empty, the app uses the verified registry `0x18B54eCC8D05Da7DD07F4E812063fE739fC8016F` on Arc Testnet. Set it to `none` to turn the registry off, so usernames stay in this browser only.
