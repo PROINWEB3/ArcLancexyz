@@ -9,6 +9,7 @@ Built with [Arc Studio](https://studio.arc.io)
 - Vite, TypeScript and React (hosts the top-level error boundary)
 - The ArcLance interface ported from the original single-page site (plain JavaScript sections in `src/legacy`)
 - Wallet detection through EIP-6963
+- QR codes drawn in the browser with the MIT-licensed QR Code generator by Project Nayuki (`src/lib/vendor/qrcodegen.ts`; its license text is in `src/lib/vendor/qrcodegen.LICENSE.txt`)
 
 ## Development
 
@@ -54,7 +55,7 @@ All five contracts are verified on the Arc Testnet explorer (full match). The co
 | ArcLanceEscrow (old) | [0xae2e…8c61](https://explorer.testnet.arc.io/address/0xae2eca889198f06b808a043430e94bf062d38c61) | legacy, kept for existing data |
 | ArcLanceP2P | [0xc1fe…cb4e](https://explorer.testnet.arc.io/address/0xc1fe0448bfbdfaf1beace88f3a4b6275c2afcb4e) | legacy, kept for existing data |
 
-What is public: P2P, escrow and invoice payments write only addresses, amounts, salted hashes, fixed category codes and neutral labels. P2P payment details are kept in the seller's browser storage and sent to the buyer outside ArcLance (copy and paste). Usernames are recorded on-chain, and the username to address link is public and permanent. The Receive QR code is drawn by api.qrserver.com (it receives the wallet address and the visitor's IP address) until it is replaced with a QR made in the browser. The 8 early P2P ads contain test text that stays public on-chain; a P2P v2 contract is planned (`docs/p2p-v2-design.md`).
+What is public: P2P, escrow and invoice payments write only addresses, amounts, salted hashes, fixed category codes and neutral labels. P2P payment details are kept in the seller's browser storage and sent to the buyer outside ArcLance (copy and paste). Usernames are recorded on-chain, and the username to address link is public and permanent. The Receive QR code is drawn in the browser, so the wallet address is not sent to any service for it. The 8 early P2P ads contain test text that stays public on-chain; a P2P v2 contract is planned (`docs/p2p-v2-design.md`).
 
 ### Smart contracts (Hardhat)
 

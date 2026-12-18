@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "ignorePatterns": ["dist", "contracts/**", "node_modules", "src/legacy/**", "reference/**", "hardhat.config.cjs", "hardhat-test/**", "hardhat-scripts/**", "hardhat-cache/**", "hardhat-artifacts/**"],
+  "ignorePatterns": ["dist", "contracts/**", "node_modules", "src/lib/vendor/**", "src/legacy/**", "reference/**", "hardhat.config.cjs", "hardhat-test/**", "hardhat-scripts/**", "hardhat-cache/**", "hardhat-artifacts/**"],
   "plugins": ["typescript", "react"],
   "categories": {
     "correctness": "off",
