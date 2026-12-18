@@ -264,13 +264,34 @@ export const PEER_CHAINS: BridgeChain[] = BRIDGE_CHAINS.filter((c) => c.key === 
 
 // ── Optional contracts (not deployed yet) ─────────────────────────────────────────────────────
 
-function readEnv(name: string): string {
+/**
+ * The only build-time variables the app reads. Each one is written out as `import.meta.env.VITE_NAME` on purpose:
+ * Vite swaps each such reference for that single value. Reading the env object with a variable key
+ * makes Vite copy the WHOLE env object into the public script, including build
+ * information such as the commit author, commit message and project IDs. Add a name here to use a new variable.
+ */
+const BUILD_ENV: Record<string, string | undefined> = (() => {
   try {
-    const value = (import.meta.env as Record<string, string | undefined>)[name]
-    return typeof value === 'string' ? value.trim() : ''
+    return {
+      VITE_USERNAME_REGISTRY_ADDRESS: import.meta.env.VITE_USERNAME_REGISTRY_ADDRESS,
+      VITE_ESCROW_ADDRESS: import.meta.env.VITE_ESCROW_ADDRESS,
+      VITE_ESCROW_V2_ADDRESS: import.meta.env.VITE_ESCROW_V2_ADDRESS,
+      VITE_INVOICE_PAY_ADDRESS: import.meta.env.VITE_INVOICE_PAY_ADDRESS,
+      VITE_P2P_ADDRESS: import.meta.env.VITE_P2P_ADDRESS,
+      VITE_CIRCLE_KIT_KEY: import.meta.env.VITE_CIRCLE_KIT_KEY,
+      VITE_CLIENT_KEY: import.meta.env.VITE_CLIENT_KEY,
+      VITE_CLIENT_URL: import.meta.env.VITE_CLIENT_URL,
+      VITE_ONRAMP_ENABLED: import.meta.env.VITE_ONRAMP_ENABLED,
+      VITE_ONRAMP_WIDGET_BASE_URL: import.meta.env.VITE_ONRAMP_WIDGET_BASE_URL,
+    }
   } catch {
-    return ''
+    return {}
   }
+})()
+
+function readEnv(name: string): string {
+  const value = BUILD_ENV[name]
+  return typeof value === 'string' ? value.trim() : ''
 }
 
 function readAddress(name: string): string {
