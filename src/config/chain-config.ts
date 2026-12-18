@@ -278,7 +278,6 @@ const BUILD_ENV: Record<string, string | undefined> = (() => {
       VITE_ESCROW_V2_ADDRESS: import.meta.env.VITE_ESCROW_V2_ADDRESS,
       VITE_INVOICE_PAY_ADDRESS: import.meta.env.VITE_INVOICE_PAY_ADDRESS,
       VITE_P2P_ADDRESS: import.meta.env.VITE_P2P_ADDRESS,
-      VITE_CIRCLE_KIT_KEY: import.meta.env.VITE_CIRCLE_KIT_KEY,
       VITE_CLIENT_KEY: import.meta.env.VITE_CLIENT_KEY,
       VITE_CLIENT_URL: import.meta.env.VITE_CLIENT_URL,
       VITE_ONRAMP_ENABLED: import.meta.env.VITE_ONRAMP_ENABLED,
@@ -298,15 +297,6 @@ function readAddress(name: string): string {
   const value = readEnv(name)
   return /^0x[0-9a-fA-F]{40}$/.test(value) ? value : ''
 }
-
-/**
- * Optional Circle App Kit key (VITE_CIRCLE_KIT_KEY). Empty string when not set.
- * Nothing in the app needs it right now; when a feature does, check CIRCLE_KIT_KEY_CONFIGURED
- * and show "not configured" instead of calling the SDK with an empty key.
- */
-export const CIRCLE_KIT_KEY: string = readEnv('VITE_CIRCLE_KIT_KEY')
-export const CIRCLE_KIT_KEY_CONFIGURED: boolean = CIRCLE_KIT_KEY.length > 0
-export const KIT_KEY_NOT_CONFIGURED_MESSAGE = 'Not configured: set VITE_CIRCLE_KIT_KEY to enable this feature.'
 
 /** Milestone escrow contract on Arc Testnet. Defaults to the live Arc Testnet deployment. */
 export const ESCROW_ADDRESS: string = readAddress('VITE_ESCROW_ADDRESS') || '0xae2eca889198f06b808a043430e94bf062d38c61'
