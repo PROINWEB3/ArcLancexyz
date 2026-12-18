@@ -17,7 +17,7 @@ ArcLance is a borderless, non-custodial stablecoin payment platform for freelanc
    - Direct transfer of USDC, EURC, and cirBTC.
    - Non-custodial: transfers execute directly via the user's connected Web3 wallet (MetaMask, Rabby, OKX, etc.) or passkey.
    - Every transaction generates a verifiable link on the Arc explorer (https://explorer.testnet.arc.io).
-   - The Receive QR code is drawn by api.qrserver.com, which receives the wallet address and the visitor's IP address. It will be replaced with a QR code made in the browser.
+   - The Receive QR code is drawn in the browser. The wallet address is not sent to any service for it.
 2. **Invoices:**
    - Create downloadable PDF invoices with customizable line items and currency display.
    - Invoices are stored locally in the user's browser (off-chain) for privacy with a 7-day session cache.
