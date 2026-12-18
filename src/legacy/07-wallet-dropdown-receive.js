@@ -2,6 +2,7 @@
 // Ported verbatim from the original single-file index.html.
 import { publish } from './publish.js';
 import { ARC } from '../config/chain-config';
+import { qrDataUrl } from '../lib/qr';
 /* ══════════════════════════════════════
    WALLET DROPDOWN HANDLERS
 ══════════════════════════════════════ */
@@ -52,15 +53,23 @@ function generateQR() {
     return;
   }
   
+  // The QR code is drawn here in the browser: the address is not sent to any service.
+  const qrUrl = qrDataUrl(addr);
   if (qrImg) {
-    qrImg.src = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=" + encodeURIComponent(addr) + "&margin=10&bgcolor=ffffff&color=000000";
-    qrImg.style.display = 'block';
+    if (qrUrl) {
+      qrImg.src = qrUrl;
+      qrImg.alt = 'QR code of the wallet address ' + addr;
+      qrImg.style.display = 'block';
+    } else {
+      qrImg.style.display = 'none';
+      if (statusMsg) { statusMsg.textContent = 'This text is too long for a QR code. Copy the address instead.'; statusMsg.style.display = 'block'; }
+    }
   }
   
   const canvas = document.getElementById('qr-canvas');
   if (canvas) canvas.style.display = 'none';
   
-  if (statusMsg) statusMsg.style.display = 'none';
+  if (statusMsg && qrUrl) statusMsg.style.display = 'none';
   
   if (display) {
     display.textContent = addr;

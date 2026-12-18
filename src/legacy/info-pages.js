@@ -58,7 +58,7 @@ export const INFO_PAGES = {
       ])),
       sec('Requests your browser makes to other services', ul([
         'Public blockchain nodes (balances, transactions) and the Arc explorer links (explorer.testnet.arc.io) you open.',
-        'api.qrserver.com draws the QR code on the Receive page. It receives your wallet address and your IP address. We plan to replace it with a QR code made in your browser.',
+        'The QR code on the Receive page is drawn in your browser. Your wallet address is not sent to any service for it.',
         'Circle services for bridging (attestation) and swaps. If swap through StableFX is switched on, requests go through an ArcLance server function.',
         'CoinGecko (coin prices) and an exchange-rate service (local currency amounts).',
         'Google Fonts (the page fonts).',
