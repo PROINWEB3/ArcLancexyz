@@ -8,6 +8,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { appKitStub } from './helpers/appkit-stub-plugin.mjs';
+import { decodeQr, modulesFromSvg } from './helpers/qr-decode.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ME = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
@@ -1587,4 +1588,28 @@ test('wording: the docs "Last verified" date is the same in the page and in the 
   const date = (cfg.match(/docsVerified:\s*'([^']+)'/) || [])[1];
   assert.ok(date && html.includes(`Last verified: ${date}`), 'index.html and site.ts agree');
   assert.notEqual(date, '28 October 2026');
+});
+
+test('Receive: the QR code is made in the browser and decodes to exactly the shown address, with no request to a QR service', async () => {
+  const t = await mount();
+  await t.connect();
+  const requested = [];
+  const origFetch = t.W.fetch; t.W.fetch = (u, ...r) => { requested.push(String(u)); return origFetch(u, ...r); };
+  await t.W.navigate('receive'); await sleep(200);
+  const img = t.D.getElementById('qr-image');
+  assert.equal(img.style.display, 'block');
+  assert.ok(img.src.startsWith('data:image/svg+xml'), 'the picture is a local data address, not a web address');
+  const svg = decodeURIComponent(img.src.slice(img.src.indexOf(',') + 1));
+  assert.equal(decodeQr(modulesFromSvg(svg).modules), ME, 'the code carries exactly the connected address');
+  assert.equal(t.text('#receive-addr-display'), ME);
+  // another address typed into the box
+  t.D.getElementById('receive-addr-input').value = OTHER; t.W.generateQR();
+  const svg2 = decodeURIComponent(t.D.getElementById('qr-image').src.slice(t.D.getElementById('qr-image').src.indexOf(',') + 1));
+  assert.equal(decodeQr(modulesFromSvg(svg2).modules), OTHER);
+  // too long for a QR: no picture and a plain message
+  t.D.getElementById('receive-addr-input').value = 'a'.repeat(300); t.W.generateQR();
+  assert.equal(t.D.getElementById('qr-image').style.display, 'none');
+  assert.match(t.text('#qr-status-msg'), /too long for a QR code/);
+  assert.ok(!requested.some((u) => /qrserver|qr-code/i.test(u)), 'no QR service was called');
+  assert.ok(!t.D.documentElement.outerHTML.includes('qrserver'), 'the page names no QR service');
 });

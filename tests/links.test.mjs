@@ -97,10 +97,11 @@ test('the privacy page, terms, assistant and FAQ no longer say P2P details, note
   for (const f of files) for (const s of stale) assert.ok(!read(f).includes(s), `${f} still says: ${s}`);
 });
 
-test('the privacy page names usernames, the QR service, the browser-stored P2P details and the early P2P ads', () => {
+test('the privacy page names usernames, the local QR, the browser-stored P2P details and the early P2P ads', () => {
   const t = read('src/legacy/info-pages.js');
   assert.match(t, /public and permanent/);
-  assert.match(t, /api\.qrserver\.com/);
+  assert.ok(!/qrserver/i.test(t), 'no QR service named');
+  assert.match(t, /QR code on the Receive page is drawn in your browser/);
   assert.match(t, /private payment details you enter for an ad, and the random salt/);
   assert.match(t, /The 8 early P2P ads contain test text that stays public on-chain; a P2P v2 contract is planned \(docs\/p2p-v2-design\.md\)\./);
   assert.match(t, /not written to the blockchain/);
@@ -114,7 +115,8 @@ test('the AI assistant, its FAQ and the chat function say the same thing', () =>
   for (const f of ['api/chat.js', 'docs/FAQ.md']) {
     const t = read(f);
     assert.match(t, /UsernameRegistry/, f + ' username registry');
-    assert.match(t, /api\.qrserver\.com/, f + ' QR service');
+    assert.ok(!/qrserver/i.test(t), f + ' names no QR service');
+    assert.match(t, /QR code is drawn in the browser/, f + ' says the QR is local');
     assert.match(t, /salted hash/i, f + ' salted hash');
   }
   assert.ok(read('api/chat.js').includes('https://explorer.testnet.arc.io'), 'chat prompt points to the new explorer');

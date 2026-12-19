@@ -63,3 +63,11 @@ test('build metadata: a real production build has the needed values, none of the
   assert.ok(!all.includes('VITE_VERCEL_'), 'no Vercel build variable names in the public script');
   for (const marker of ['studio-trace-event', 'studio-console-log', '__studioTrace']) assert.ok(!all.includes(marker), `${marker} (Arc Studio tracing) must not be in the production build`);
 });
+
+test('build metadata: the unused Circle kit key (a server-side secret) is not read by the browser code', () => {
+  const walk = (dir) => fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
+  for (const f of walk('src').filter((n) => /\.(ts|tsx|js)$/.test(n))) {
+    const text = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.ok(!/CIRCLE_KIT_KEY|KIT_KEY_NOT_CONFIGURED/.test(text), f + ' must not read a kit key');
+  }
+});
